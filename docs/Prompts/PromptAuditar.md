@@ -1,0 +1,1 @@
+Audita todo tu trabajo para comprobar su integridad, coherencia y armonia, tanto internamente como con respecto a la especificacion y el codigo base. No des nada por sentado. Verificalo todo. Investiga cualquier implementacion o integracion incompleta, haz tu mejor esfuerzo

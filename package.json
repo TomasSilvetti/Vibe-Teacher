@@ -1,0 +1,124 @@
+{
+  "name": "vibeteacher",
+  "displayName": "VibeTeacher",
+  "description": "Educational pause extension for VS Code that helps developers understand AI-generated code",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Education",
+    "Other"
+  ],
+  "activationEvents": [
+    "onLanguage:typescript",
+    "onLanguage:javascript",
+    "onLanguage:python",
+    "onLanguage:java",
+    "onLanguage:cpp",
+    "onLanguage:csharp"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "views": {
+      "explorer": [
+        {
+          "id": "vibeteacher.sidebar",
+          "name": "VibeTeacher",
+          "when": "workspaceFolderCount > 0"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "vibeteacher.showQuiz",
+        "title": "Show Quiz",
+        "icon": "$(question)"
+      },
+      {
+        "command": "vibeteacher.checkAnswer",
+        "title": "Check Answer"
+      },
+      {
+        "command": "vibeteacher.showHint",
+        "title": "Show Hint",
+        "icon": "$(lightbulb)"
+      }
+    ],
+    "configuration": {
+      "title": "VibeTeacher",
+      "properties": {
+        "vibeteacher.quizFrequency": {
+          "type": "string",
+          "enum": ["high", "medium", "low"],
+          "default": "medium",
+          "description": "How often to show educational pauses"
+        },
+        "vibeteacher.difficulty": {
+          "type": "string",
+          "enum": ["easy", "medium", "hard"],
+          "default": "medium",
+          "description": "Quiz difficulty level"
+        },
+        "vibeteacher.llmProvider": {
+          "type": "string",
+          "enum": ["openai", "claude", "gemini"],
+          "default": "openai",
+          "description": "LLM provider for quiz generation"
+        },
+        "vibeteacher.apiKey": {
+          "type": "string",
+          "default": "",
+          "description": "API key for selected LLM provider",
+          "scope": "application"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "esbuild ./src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --target=node18 --sourcemap",
+    "watch": "esbuild ./src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --target=node18 --sourcemap --watch",
+    "build": "npm run compile",
+    "test": "npm run compile && node ./out/test/runTest.js",
+    "test:unit": "npm run compile && mocha --require ts-node/register ./src/test/unit/**/*.test.ts",
+    "test:integration": "npm run compile && mocha --require ts-node/register ./src/test/integration/**/*.test.ts",
+    "test:e2e": "npm run compile && mocha --require ts-node/register ./src/test/e2e/**/*.test.ts",
+    "test:watch": "mocha --require ts-node/register --watch ./src/test/**/*.test.ts",
+    "test:coverage": "nyc npm run test"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.6",
+    "@types/node": "^20.11.0",
+    "@types/sinon": "^17.0.3",
+    "@types/vscode": "^1.85.0",
+    "@vscode/test-electron": "^2.3.9",
+    "chai": "^5.0.3",
+    "esbuild": "^0.19.11",
+    "mocha": "^10.2.0",
+    "nock": "^13.5.4",
+    "nyc": "^15.1.0",
+    "sinon": "^17.0.1",
+    "ts-node": "^10.9.2"
+  },
+  "dependencies": {
+    "@typescript-eslint/parser": "^6.19.1",
+    "axios": "^1.6.5",
+    "typescript": "^5.3.3"
+  },
+  "keywords": [
+    "education",
+    "ai",
+    "code-understanding",
+    "quiz",
+    "learning",
+    "vscode-extension"
+  ],
+  "author": "Your Name",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourusername/vibeteacher.git"
+  },
+  "publisher": "YourPublisher"
+}
