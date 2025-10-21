@@ -83,6 +83,12 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         if (config.quizFrequency) {
             await vsConfig.update('quizFrequency', config.quizFrequency, vscode.ConfigurationTarget.Global);
         }
+        if (config.questionsPerSession) {
+            await vsConfig.update('questionsPerSession', config.questionsPerSession, vscode.ConfigurationTarget.Global);
+        }
+        if (config.questionGenerationMode) {
+            await vsConfig.update('questionGenerationMode', config.questionGenerationMode, vscode.ConfigurationTarget.Global);
+        }
         vscode.window.showInformationMessage('Configuración actualizada');
     }
 
@@ -117,7 +123,9 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                 },
                 config: {
                     difficulty: config.get('difficulty', 'medium'),
-                    frequency: config.get('quizFrequency', 'medium')
+                    frequency: config.get('quizFrequency', 'medium'),
+                    questionsPerSession: config.get('questionsPerSession', 'medium'),
+                    questionGenerationMode: config.get('questionGenerationMode', 'automatic')
                 }
             });
         }
@@ -532,6 +540,21 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                     <option value="high">Alta</option>
                 </select>
             </div>
+            <div class="config-item">
+                <label>Preguntas por sesión:</label>
+                <select id="questionsPerSessionSelect" class="config-select">
+                    <option value="low">Baja (1)</option>
+                    <option value="medium">Media (2)</option>
+                    <option value="high">Alta (3)</option>
+                </select>
+            </div>
+            <div class="config-item">
+                <label>Generación de preguntas:</label>
+                <select id="questionGenerationModeSelect" class="config-select">
+                    <option value="automatic">Automática</option>
+                    <option value="manual">Manual</option>
+                </select>
+            </div>
         </div>
     </div>
 
@@ -551,6 +574,9 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         const recentActivity = document.getElementById('recentActivity');
         const difficultySelect = document.getElementById('difficultySelect');
         const frequencySelect = document.getElementById('frequencySelect');
+        const questionsPerSessionSelect = document.getElementById('questionsPerSessionSelect');
+        const questionGenerationModeSelect = document.getElementById('questionGenerationModeSelect');
+
 
         // Request initial state
         vscode.postMessage({ type: 'getState' });
@@ -580,6 +606,24 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                 type: 'updateConfig',
                 config: {
                     quizFrequency: frequencySelect.value
+                }
+            });
+        });
+
+        questionsPerSessionSelect.addEventListener('change', () => {
+            vscode.postMessage({
+                type: 'updateConfig',
+                config: {
+                    questionsPerSession: questionsPerSessionSelect.value
+                }
+            });
+        });
+
+        questionGenerationModeSelect.addEventListener('change', () => {
+            vscode.postMessage({
+                type: 'updateConfig',
+                config: {
+                    questionGenerationMode: questionGenerationModeSelect.value
                 }
             });
         });
@@ -653,6 +697,8 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             if (config) {
                 difficultySelect.value = config.difficulty;
                 frequencySelect.value = config.frequency;
+                questionsPerSessionSelect.value = config.questionsPerSession;
+                questionGenerationModeSelect.value = config.questionGenerationMode;
             }
         }
 

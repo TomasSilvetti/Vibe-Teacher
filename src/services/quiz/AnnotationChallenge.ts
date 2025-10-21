@@ -4,6 +4,7 @@ import { ClaudeService } from '../llm/ClaudeService';
 import { TextManipulator } from '../../core/utils/TextManipulator';
 import { DecorationManager } from '../../ui/decorations/DecorationManager';
 import { ProgressStorage, AnswerRecord } from '../../data/storage/ProgressStorage';
+import { QuestionSessionManager } from './QuestionSessionManager';
 
 /**
  * Represents an active annotation challenge
@@ -32,11 +33,13 @@ export class AnnotationChallenge {
     private _onChallengeCompleted = new vscode.EventEmitter<{challenge: ActiveChallenge, result: any}>();
     public readonly onChallengeCompleted = this._onChallengeCompleted.event;
     private aiCodeDetector?: any; // Optional reference to AICodeDetector to pause detection
+    private questionSessionManager?: QuestionSessionManager; // Optional reference to QuestionSessionManager
     
     // Feature 2 & 3: Document change listener for auto-validation and skip detection
     private documentChangeDisposable: vscode.Disposable | undefined;
 
     constructor(private context: vscode.ExtensionContext) {
+        this.context = context;
         this.claudeService = new ClaudeService();
         this.decorationManager = new DecorationManager();
         this.progressStorage = new ProgressStorage(context);
@@ -48,6 +51,13 @@ export class AnnotationChallenge {
      */
     public setAICodeDetector(detector: any): void {
         this.aiCodeDetector = detector;
+    }
+
+    /**
+     * Set reference to QuestionSessionManager to notify on question completion
+     */
+    public setQuestionSessionManager(manager: QuestionSessionManager): void {
+        this.questionSessionManager = manager;
     }
 
     /**
@@ -396,6 +406,13 @@ export class AnnotationChallenge {
 
         // Remove from active challenges
         this.activeChallenges.delete(challengeId);
+
+        // Notify QuestionSessionManager that a question was completed
+        if (this.questionSessionManager) {
+            this.questionSessionManager.completeQuestion().catch(err => {
+                console.error('[AnnotationChallenge] Error notifying SessionManager:', err);
+            });
+        }
 
         console.log('Challenge cleaned up:', challengeId);
     }

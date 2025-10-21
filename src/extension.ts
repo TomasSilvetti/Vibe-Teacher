@@ -4,6 +4,7 @@ import { StatusBarManager } from './ui/sidebar/StatusBarManager';
 import { SidebarProvider } from './ui/sidebar/SidebarProvider';
 import { AICodeDetector } from './services/analyzer/AICodeDetector';
 import { AnnotationChallenge } from './services/quiz/AnnotationChallenge';
+import { QuestionSessionManager } from './services/quiz/QuestionSessionManager';
 import { ExtensionStatus } from './core/types/ExtensionState';
 
 export function activate(context: vscode.ExtensionContext) {
@@ -25,8 +26,13 @@ export function activate(context: vscode.ExtensionContext) {
     const annotationChallenge = new AnnotationChallenge(context);
     context.subscriptions.push(annotationChallenge);
     
+    // Initialize question session manager (singleton)
+    const questionSessionManager = QuestionSessionManager.getInstance();
+    context.subscriptions.push(questionSessionManager);
+
     // Connect AICodeDetector with AnnotationChallenge to prevent double detection
     annotationChallenge.setAICodeDetector(aiCodeDetector);
+    annotationChallenge.setQuestionSessionManager(questionSessionManager);
 
     // Register sidebar provider
     const sidebarProvider = new SidebarProvider(context, statusBarManager, annotationChallenge);
@@ -125,21 +131,43 @@ INSTRUCTIONS FOR CLAUDE CODE:
     );
     context.subscriptions.push(debugCommand);
 
-    // Handle AI code detections - create challenges
+    // Handle question session events
+    questionSessionManager.onNextFragmentReady(async (fragment) => {
+        console.log('[Extension] Next fragment ready:', fragment.insertion.document);
+        statusBarManager.updateStatus(ExtensionStatus.Processing);
+        
+        try {
+            // Open the document containing the fragment
+            const uri = vscode.Uri.file(fragment.filePath);
+            const document = await vscode.workspace.openTextDocument(uri);
+            await vscode.window.showTextDocument(document, {
+                viewColumn: vscode.ViewColumn.Active,
+                preserveFocus: false,
+                preview: false
+            });
+
+            // Create annotation challenge
+            await annotationChallenge.createChallenge(fragment.insertion);
+            statusBarManager.updateStatus(ExtensionStatus.QuestionActive);
+        } catch (error) {
+            console.error('Error creating challenge from fragment:', error);
+            statusBarManager.updateStatus(ExtensionStatus.Active);
+        }
+    });
+
+    questionSessionManager.onSessionEnded(() => {
+        console.log('[Extension] Question session ended');
+        statusBarManager.updateStatus(ExtensionStatus.Active);
+        sidebarProvider.updateCurrentChallenge(undefined);
+    });
+
+    // Handle AI code detections - create challenges (legacy support, can be removed later)
     aiCodeDetector.onAICodeDetected(async (insertion) => {
         console.log('[Extension] AI code detected event received:', insertion);
         console.log(`[Extension] File: ${insertion.document}`);
         console.log(`[Extension] Lines: ${insertion.startLine}-${insertion.endLine}`);
-        statusBarManager.updateStatus(ExtensionStatus.Processing);
-        
-        try {
-            // Create annotation challenge
-            await annotationChallenge.createChallenge(insertion);
-            statusBarManager.updateStatus(ExtensionStatus.QuestionActive);
-        } catch (error) {
-            console.error('Error creating challenge:', error);
-            statusBarManager.updateStatus(ExtensionStatus.Active);
-        }
+        // Note: With new flow, this event is no longer fired from AICodeDetector
+        // Instead, fragments are accumulated in QuestionSessionManager
     });
 
     // Handle challenge creation
@@ -170,6 +198,8 @@ INSTRUCTIONS FOR CLAUDE CODE:
             for (const challenge of challenges) {
                 await annotationChallenge.cleanupChallenge(challenge.id);
             }
+            // Clean up question session
+            await questionSessionManager.reset();
             statusBarManager.updateStatus(ExtensionStatus.Inactive);
             sidebarProvider.updateCurrentChallenge(undefined);
         } else {

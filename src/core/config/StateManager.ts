@@ -63,6 +63,20 @@ export class StateManager {
     }
 
     /**
+     * Get the question session active state
+     */
+    public get isQuestionSessionActive(): boolean {
+        return this.context.workspaceState.get('vibeteacher.isQuestionSessionActive', false);
+    }
+
+    /**
+     * Set the question session active state
+     */
+    public async setQuestionSessionActive(active: boolean): Promise<void> {
+        await this.context.workspaceState.update('vibeteacher.isQuestionSessionActive', active);
+    }
+
+    /**
      * Dispose resources
      */
     public dispose(): void {

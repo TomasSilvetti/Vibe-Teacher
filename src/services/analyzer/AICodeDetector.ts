@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { AICodeInsertion } from '../../core/types/ExtensionState';
 import { StateManager } from '../../core/config/StateManager';
+import { QuestionSessionManager } from '../quiz/QuestionSessionManager';
 
 /**
  * Detects AI-generated code insertions by monitoring document changes
@@ -385,8 +386,19 @@ export class AICodeDetector {
         console.log(`[AICodeDetector] 🎲 Selected random file (${randomFileIndex + 1}/${fileNames.length}): ${selectedFile}`);
         console.log(`[AICodeDetector] 🎲 Selected insertion (${randomIndex + 1}/${insertions.length}):`, selectedInsertion);
 
-        // Emit the selected insertion
-        this._onAICodeDetected.fire(selectedInsertion);
+        // NEW: Send ALL insertions to QuestionSessionManager instead of emitting one
+        const sessionManager = QuestionSessionManager.getInstance();
+        const stateManager = StateManager.getInstance();
+        
+        // Only send if extension is active and no question session is active
+        if (stateManager.isActive && !stateManager.isQuestionSessionActive) {
+            for (const insertion of this.pendingInsertions) {
+                sessionManager.addFragment(insertion);
+                console.log(`[AICodeDetector] 📦 Fragment sent to SessionManager: ${insertion.document}`);
+            }
+        } else {
+            console.log(`[AICodeDetector] ⏭️  Skipping: session already active or extension inactive`);
+        }
 
         // Clear pending insertions
         this.pendingInsertions = [];
