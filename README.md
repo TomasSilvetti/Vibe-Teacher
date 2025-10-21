@@ -1,204 +1,122 @@
-# VibeTeacher - VS Code Extension
+# VibeTeacher 🎓
 
-Educational pause extension for VS Code that helps developers understand AI-generated code through interactive quizzes and learning moments.
+**Transforma el código generado por IA en oportunidades de aprendizaje activo**
 
-## 🚀 Quick Start
+VibeTeacher es una extensión de VS Code que introduce "pausas educativas" inteligentes durante el desarrollo asistido por IA. En lugar de simplemente copiar código generado por herramientas como Cursor, Copilot o ChatGPT, VibeTeacher te desafía a comprenderlo realmente mediante preguntas contextuales.
 
-### Prerequisites
-- Node.js 18+
-- VS Code
-- Git
+## ✨ Características Principales
 
-### Setup Development Environment
+- 🤖 **Detección Automática de Código IA**: Identifica cuando pegas o generas código con herramientas de IA
+- 📝 **Preguntas Contextuales**: Genera preguntas específicas sobre el código detectado usando Claude AI
+- 🎨 **Resaltado Visual**: Marca las líneas relevantes con colores distintivos
+- ✅ **Validación Inteligente**: Evalúa tus respuestas semánticamente, no literalmente
+- 📊 **Seguimiento de Progreso**: Estadísticas diarias, precisión y rachas de aprendizaje
+- ⚙️ **Personalizable**: Ajusta dificultad y frecuencia según tu nivel
 
-1. **Clone repository**
-   ```bash
-   git clone <repository-url>
-   cd VibeTeacher
-   ```
+## 🚀 Inicio Rápido
 
-2. **Install dependencies**
-   ```bash
-   npm install
-   ```
+1. **Instala la extensión** (ver [SETUP.md](./SETUP.md) para instrucciones detalladas)
+2. **Configura tu Claude API key** en los settings de VS Code
+3. **Activa VibeTeacher** desde el panel lateral
+4. **Genera código con IA** y responde las preguntas que aparecen
 
-3. **Compile TypeScript**
-   ```bash
-   npm run compile
-   ```
+## 📸 Ejemplo de Uso
 
-4. **Run in Development**
-   - Open VS Code
-   - Press `F5` to launch Extension Development Host
-   - Or use `Run > Start Debugging`
+### Panel Lateral
 
-## 🛠️ Development Commands
+El panel muestra tu progreso, estadísticas y la pregunta activa actual.
 
-```bash
-# Development with hot reload
-npm run watch
+### Pregunta en Código
 
-# Compile TypeScript
-npm run compile
+```typescript
+// VibeTeacher: ¿Qué hace esta línea y por qué se usa await?
+// (Las líneas 45, 46 están resaltadas)
+//
+// >>> Respuesta:
+// await pausa la ejecución hasta que la promesa se resuelva...
+// <<<
 
-# Run tests
-npm test
-npm run test:unit
-npm run test:integration
-npm run test:e2e
-
-# Test coverage
-npm run test:coverage
-
-# Build for production
-npm run build
+const result = await fetchData();
 ```
 
-## 📁 Project Structure
+## 🎯 Tipos de Pausas Educativas
 
-```
-src/
-├── extension.ts          # Main entry point
-├── core/
-│   ├── types/           # TypeScript type definitions
-│   ├── config/          # Configuration and constants
-│   └── utils/           # Utility functions
-├── ui/
-│   ├── sidebar/         # Sidebar components
-│   ├── modal/           # Modal popups
-│   ├── decorations/     # Code highlighting
-│   └── styles/          # CSS and theming
-├── data/
-│   ├── storage/         # Data persistence
-│   ├── events/          # Event coordination
-│   └── models/          # Data models
-├── services/
-│   ├── llm/             # LLM provider integration
-│   ├── analyzer/        # Code analysis
-│   └── quiz/            # Quiz generation
-└── test/
-    ├── unit/            # Unit tests
-    ├── integration/     # Integration tests
-    ├── e2e/             # End-to-end tests
-    ├── fixtures/        # Test data
-    └── mocks/           # Mock configurations
-```
+### Code Annotation Challenge (MVP)
 
-## 🎯 MVP Features
+Responde preguntas sobre qué hace el código específico:
 
-### Core Functionality
-1. **AI Code Detection** - Identify AI-generated code snippets
-2. **Educational Pauses** - Interrupt with learning moments
-3. **Interactive Quizzes** - Context-aware questions about code
-4. **Progress Tracking** - User learning progress and statistics
-5. **Multiple LLM Support** - OpenAI, Claude, Gemini integration
+- "¿Qué hace esta línea?"
+- "¿Por qué se usa este patrón?"
+- "¿Cuál es el propósito de esta función?"
 
-### UI Components
-- Persistent sidebar with quiz status
-- Modal popups for quiz interaction
-- Code decorations for highlighting
-- Status bar integration
+### Próximamente
 
-## 🔧 Configuration
+- **Code Prediction**: Completa partes del código que fueron ocultadas
+- **Code Assembly**: Reordena bloques de código desorganizados
 
-The extension can be configured via VS Code settings:
+## 📊 Estadísticas y Progreso
+
+VibeTeacher rastrea tu aprendizaje:
+
+- Pausas completadas por día
+- Porcentaje de precisión
+- Racha de días consecutivos
+- Historial de respuestas recientes
+
+## ⚙️ Configuración
 
 ```json
 {
-  "vibeteacher.quizFrequency": "medium",  // high, medium, low
-  "vibeteacher.difficulty": "medium",     // easy, medium, hard
-  "vibeteacher.llmProvider": "openai",    // openai, claude, gemini
-  "vibeteacher.apiKey": "your-api-key"
+  "vibeteacher.claudeApiKey": "tu-api-key",
+  "vibeteacher.difficulty": "medium", // easy, medium, hard
+  "vibeteacher.quizFrequency": "medium", // low, medium, high
+  "vibeteacher.highlightingEnabled": true
 }
 ```
 
-## 🧪 Testing Strategy
+## 🛠️ Desarrollo
 
-### Testing Pyramid
-- **Unit Tests** (70%): Core logic, individual components
-- **Integration Tests** (20%): Component interactions
-- **E2E Tests** (10%): Complete user workflows
-
-### Running Tests
 ```bash
-# All tests
-npm test
+# Instalar dependencias
+npm install
 
-# Specific test types
+# Compilar
+npm run compile
+
+# Ejecutar tests
 npm run test:unit
-npm run test:integration
-npm run test:e2e
 
-# Watch mode
-npm run test:watch
-
-# Coverage report
-npm run test:coverage
+# Modo watch
+npm run watch
 ```
 
-## 🐛 Debugging
+## 📖 Documentación
 
-### VS Code Debug Configuration
-1. Set breakpoints in TypeScript files
-2. Press `F5` to launch debug session
-3. Use Debug Console for logging
-4. Inspect variables in debug panel
+- [Setup Guide](./SETUP.md) - Instrucciones detalladas de instalación
+- [MVP Detailed](./docs/MVP-Detailed.md) - Especificación completa del MVP
+- [Technology Stack](./docs/tecnology-stack.md) - Stack tecnológico
 
-### Common Debug Commands
-```javascript
-// In extension code
-console.log('Debug info:', data);
-debugger; // Breakpoint
-```
+## 🤝 Contribuir
 
-## 📦 Technology Stack
+Las contribuciones son bienvenidas! Por favor:
 
-- **Core**: TypeScript + VS Code Extension API
-- **Build**: esbuild
-- **Testing**: Mocha + Chai + Sinon
-- **UI**: Vanilla JavaScript + VS Code Webview API
-- **Data**: JSON + VS Code Memento API
-- **External**: Axios for LLM API calls
+1. Fork el proyecto
+2. Crea una rama para tu feature (`git checkout -b feature/AmazingFeature`)
+3. Commit tus cambios (`git commit -m 'Add some AmazingFeature'`)
+4. Push a la rama (`git push origin feature/AmazingFeature`)
+5. Abre un Pull Request
 
-## 🚀 Deployment
+## 📝 Licencia
 
-### Package Extension
-```bash
-npm install -g vsce
-vsce package
-```
+MIT License - ver [LICENSE](LICENSE) para más detalles
 
-### Install from VSIX
-```bash
-code --install-extension vibeteacher-0.0.1.vsix
-```
+## 🙏 Agradecimientos
 
-### Publish to Marketplace
-```bash
-vsce publish
-```
+- Anthropic por la API de Claude
+- La comunidad de VS Code por las excelentes herramientas de desarrollo
 
-## 🤝 Contributing
+---
 
-1. Fork the repository
-2. Create feature branch: `git checkout -b feature/amazing-feature`
-3. Commit changes: `git commit -m 'Add amazing feature'`
-4. Push to branch: `git push origin feature/amazing-feature`
-5. Open Pull Request
+**¿Preguntas o sugerencias?** Abre un issue en GitHub
 
-### Development Guidelines
-- Follow TypeScript best practices
-- Write tests for new features
-- Maintain 80%+ test coverage
-- Use conventional commit messages
-- Update documentation for API changes
-
-## 📝 License
-
-MIT License - see [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- VS Code Extension API documentation
-- OpenAI, Anthropic, Google for LLM services
-- The open-source community for inspiration and tools
+**¡Aprende mientras codificas! 🚀**
