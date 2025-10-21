@@ -5,7 +5,9 @@ import * as vscode from 'vscode';
  */
 export class DecorationManager {
     private decorationType: vscode.TextEditorDecorationType;
+    private commentDecorationType: vscode.TextEditorDecorationType;
     private activeDecorations: Map<string, vscode.Range[]> = new Map();
+    private activeCommentDecorations: Map<string, vscode.Range[]> = new Map();
 
     constructor() {
         this.decorationType = vscode.window.createTextEditorDecorationType({
@@ -26,6 +28,52 @@ export class DecorationManager {
                 borderColor: 'rgba(192, 132, 252, 0.5)'
             }
         });
+
+        // Create decoration for VibeTeacher comments in purple/violet color
+        this.commentDecorationType = vscode.window.createTextEditorDecorationType({
+            color: new vscode.ThemeColor('textPreformat.foreground'),
+            light: {
+                color: '#9333EA' // Light purple
+            },
+            dark: {
+                color: '#C084FC' // Light purple for dark theme
+            }
+        });
+
+        // Listen to editor changes to restore decorations when switching between files
+        vscode.window.onDidChangeActiveTextEditor((editor) => {
+            if (editor) {
+                this.restoreDecorations(editor.document);
+            }
+        });
+    }
+
+    /**
+     * Decorate VibeTeacher comment block with purple/violet color
+     */
+    public decorateCommentBlock(
+        document: vscode.TextDocument,
+        startLine: number,
+        endLine: number
+    ): void {
+        const editor = vscode.window.activeTextEditor;
+        if (!editor || editor.document !== document) {
+            return;
+        }
+
+        const ranges: vscode.Range[] = [];
+        
+        // Apply decoration to all lines in the comment block
+        for (let i = startLine; i <= endLine && i < document.lineCount; i++) {
+            const line = document.lineAt(i);
+            ranges.push(new vscode.Range(
+                new vscode.Position(i, 0),
+                new vscode.Position(i, line.text.length)
+            ));
+        }
+
+        editor.setDecorations(this.commentDecorationType, ranges);
+        this.activeCommentDecorations.set(document.uri.toString(), ranges);
     }
 
     /**
@@ -59,8 +107,10 @@ export class DecorationManager {
         const editor = vscode.window.activeTextEditor;
         if (editor && editor.document === document) {
             editor.setDecorations(this.decorationType, []);
+            editor.setDecorations(this.commentDecorationType, []);
         }
         this.activeDecorations.delete(document.uri.toString());
+        this.activeCommentDecorations.delete(document.uri.toString());
     }
 
     /**
@@ -70,8 +120,32 @@ export class DecorationManager {
         const editor = vscode.window.activeTextEditor;
         if (editor) {
             editor.setDecorations(this.decorationType, []);
+            editor.setDecorations(this.commentDecorationType, []);
         }
         this.activeDecorations.clear();
+        this.activeCommentDecorations.clear();
+    }
+
+    /**
+     * Restore decorations for a document when returning to it
+     */
+    private restoreDecorations(document: vscode.TextDocument): void {
+        const editor = vscode.window.activeTextEditor;
+        if (!editor || editor.document !== document) {
+            return;
+        }
+
+        // Restore code highlights
+        const ranges = this.activeDecorations.get(document.uri.toString());
+        if (ranges) {
+            editor.setDecorations(this.decorationType, ranges);
+        }
+
+        // Restore comment decorations (purple color)
+        const commentRanges = this.activeCommentDecorations.get(document.uri.toString());
+        if (commentRanges) {
+            editor.setDecorations(this.commentDecorationType, commentRanges);
+        }
     }
 
     /**
@@ -94,7 +168,9 @@ export class DecorationManager {
      */
     public dispose(): void {
         this.decorationType.dispose();
+        this.commentDecorationType.dispose();
         this.activeDecorations.clear();
+        this.activeCommentDecorations.clear();
     }
 }
 

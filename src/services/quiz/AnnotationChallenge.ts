@@ -32,6 +32,9 @@ export class AnnotationChallenge {
     private _onChallengeCompleted = new vscode.EventEmitter<{challenge: ActiveChallenge, result: any}>();
     public readonly onChallengeCompleted = this._onChallengeCompleted.event;
     private aiCodeDetector?: any; // Optional reference to AICodeDetector to pause detection
+    
+    // Feature 2 & 3: Document change listener for auto-validation and skip detection
+    private documentChangeDisposable: vscode.Disposable | undefined;
 
     constructor(private context: vscode.ExtensionContext) {
         this.claudeService = new ClaudeService();
@@ -58,6 +61,13 @@ export class AnnotationChallenge {
                 console.error('Document not found:', insertion.document);
                 return;
             }
+
+            // Open and show the document to the user
+            await vscode.window.showTextDocument(document, {
+                viewColumn: vscode.ViewColumn.Active,
+                preserveFocus: false,
+                preview: false
+            });
 
             // Step 1: Get difficulty from settings
             const config = vscode.workspace.getConfiguration('vibeteacher');
@@ -105,12 +115,13 @@ export class AnnotationChallenge {
 
             // Resume AI detection after insertion
             if (this.aiCodeDetector) {
-                // Use a small delay to ensure the change event has been processed
+                // Use a longer delay to ensure all auto-save events have been processed
+                // This prevents detecting our own inserted questions as AI-generated code
                 setTimeout(() => {
                     if (this.aiCodeDetector) {
                         this.aiCodeDetector.resumeDetection();
                     }
-                }, 100);
+                }, 1500);
             }
 
             if (insertedLines === 0) {
@@ -118,8 +129,31 @@ export class AnnotationChallenge {
                 return;
             }
 
+            // Navigate to the question line
+            const editor = vscode.window.activeTextEditor;
+            if (editor && editor.document === document) {
+                const questionPosition = new vscode.Position(insertion.startLine, 0);
+                editor.selection = new vscode.Selection(questionPosition, questionPosition);
+                editor.revealRange(
+                    new vscode.Range(questionPosition, questionPosition),
+                    vscode.TextEditorRevealType.InCenter
+                );
+            }
+
+            // Step 5b: Decorate the comment block with purple color
+            // The comment block spans from insertion.startLine to insertion.startLine + insertedLines - 1
+            const commentBlockEndLine = insertion.startLine + insertedLines - 1;
+            this.decorationManager.decorateCommentBlock(
+                document,
+                insertion.startLine,
+                commentBlockEndLine
+            );
+
             // Step 6: Dynamically adjust highlighted lines based on actual lines inserted
-            const adjustedLines = linesToHighlight.map(line => line + insertedLines);
+            // Note: We need to subtract 1 because the inserted question block creates an offset
+            // The linesToHighlight are based on the original code position, and after insertion
+            // they are shifted down by insertedLines, but there's a 1-line offset to correct
+            const adjustedLines = linesToHighlight.map(line => line + insertedLines - 1);
 
             // Step 7: Highlight the adjusted lines
             if (DecorationManager.isHighlightingEnabled()) {
@@ -141,11 +175,54 @@ export class AnnotationChallenge {
             this.activeChallenges.set(challenge.id, challenge);
             this._onChallengeCreated.fire(challenge);
 
+            // Feature 2 & 3: Set up document change listener for auto-validation and skip detection
+            this.setupDocumentChangeListener(challenge);
+
             console.log('Challenge created:', challenge.id);
         } catch (error: any) {
             console.error('Error creating challenge:', error);
             vscode.window.showErrorMessage(`Error creando pausa educativa: ${error.message}`);
         }
+    }
+
+    /**
+     * Feature 2 & 3: Setup document change listener for auto-validation and skip detection
+     */
+    private setupDocumentChangeListener(challenge: ActiveChallenge): void {
+        // Remove previous listener if any
+        if (this.documentChangeDisposable) {
+            this.documentChangeDisposable.dispose();
+        }
+
+        this.documentChangeDisposable = vscode.workspace.onDidChangeTextDocument(async (event) => {
+            // Only process if it's the active challenge document
+            if (event.document !== challenge.document) {
+                return;
+            }
+
+            // Check for skip keyword first
+            if (TextManipulator.containsSkipKeyword(
+                challenge.document,
+                challenge.questionLine,
+                challenge.questionLine + 20
+            )) {
+                console.log('Skip keyword detected, skipping challenge:', challenge.id);
+                await this.skipChallenge(challenge.id);
+                return;
+            }
+
+            // Check for answer keyword
+            if (TextManipulator.containsAnswerKeyword(
+                challenge.document,
+                challenge.questionLine,
+                challenge.questionLine + 20
+            )) {
+                console.log('Answer keyword detected, auto-validating challenge:', challenge.id);
+                await this.validateChallenge(challenge.id);
+            }
+        });
+
+        this.context.subscriptions.push(this.documentChangeDisposable);
     }
 
     /**
@@ -235,12 +312,63 @@ export class AnnotationChallenge {
     }
 
     /**
+     * Feature 3: Skip a challenge
+     */
+    public async skipChallenge(challengeId: string): Promise<void> {
+        const challenge = this.activeChallenges.get(challengeId);
+        if (!challenge) {
+            console.warn('Challenge not found for skip:', challengeId);
+            return;
+        }
+
+        try {
+            // Calculate time spent on this challenge
+            const timeToAnswer = Math.round((Date.now() - challenge.startTime) / 1000);
+
+            // Save to progress storage as skipped
+            const answerRecord: AnswerRecord = {
+                id: this.generateChallengeId(),
+                timestamp: new Date(),
+                questionType: 'annotation',
+                question: challenge.question,
+                userAnswer: '',
+                isCorrect: false,
+                feedback: 'Pregunta omitida',
+                language: challenge.document.languageId,
+                fileName: challenge.document.fileName,
+                timeToAnswer,
+                skipped: true // Mark as skipped
+            };
+            await this.progressStorage.saveAnswer(answerRecord);
+
+            // Show message
+            vscode.window.showInformationMessage('Pregunta omitida. ¡Sigue adelante!');
+
+            // Clean up the challenge
+            await this.cleanupChallenge(challengeId);
+
+            // Fire completion event
+            this._onChallengeCompleted.fire({ challenge, result: { isCorrect: false, skipped: true } });
+
+        } catch (error: any) {
+            console.error('Error skipping challenge:', error);
+            vscode.window.showErrorMessage(`Error omitiendo pregunta: ${error.message}`);
+        }
+    }
+
+    /**
      * Clean up a challenge (remove comments and highlights)
      */
     public async cleanupChallenge(challengeId: string): Promise<void> {
         const challenge = this.activeChallenges.get(challengeId);
         if (!challenge) {
             return;
+        }
+
+        // Dispose document change listener
+        if (this.documentChangeDisposable) {
+            this.documentChangeDisposable.dispose();
+            this.documentChangeDisposable = undefined;
         }
 
         // Pause AI detection before removing our own comments
@@ -334,6 +462,9 @@ export class AnnotationChallenge {
      * Dispose resources
      */
     public dispose(): void {
+        if (this.documentChangeDisposable) {
+            this.documentChangeDisposable.dispose();
+        }
         this._onChallengeCreated.dispose();
         this._onChallengeCompleted.dispose();
         this.decorationManager.dispose();

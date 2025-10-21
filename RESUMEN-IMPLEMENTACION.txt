@@ -172,3 +172,124 @@ COMPLETA de tests.
 Estado Final: ✅ IMPLEMENTACIÓN COMPLETADA Y VALIDADA
 
 ═══════════════════════════════════════════════════════════════════════════
+
+## ÚLTIMA IMPLEMENTACIÓN - 21 de Octubre 2025
+
+### ✅ Item 1: Selección Aleatoria Entre Todos los Archivos Modificados
+
+**Archivo modificado:** src/services/analyzer/AICodeDetector.ts
+**Método:** processAccumulatedInsertions() (líneas 95-128)
+
+**Cambio implementado:**
+- Antes: Seleccionaba UNA inserción aleatoria de todas las acumuladas (podrían ser del mismo archivo)
+- Ahora: 
+  1. Agrupa todas las inserciones por archivo (documento)
+  2. Selecciona UN archivo aleatorio entre todos los modificados
+  3. Selecciona UNA inserción aleatoria de ese archivo
+  
+**Resultado:** Si la IA modifica 5 archivos, el sistema elige primero qué archivo (garantizado diversidad) y luego qué inserción de ese archivo.
+
+### ✅ Item 2: Persistencia de Decoraciones al Cambiar de Archivo
+
+**Archivo modificado:** src/ui/decorations/DecorationManager.ts
+
+**Cambios implementados:**
+
+1. **Constructor (líneas 43-48):** Nuevo listener
+   - Escucha evento `onDidChangeActiveTextEditor`
+   - Llama a `restoreDecorations()` cuando se cambia entre archivos
+
+2. **Método privado (líneas 129-149):** `restoreDecorations(document)`
+   - Restaura highlights de código desde `activeDecorations`
+   - Restaura color violeta de comentarios desde `activeCommentDecorations`
+   - Reaplica ambos tipos de decoraciones cuando se vuelve al archivo
+
+**Resultado:** 
+- El color violeta y el resaltado del código ahora persisten cuando se cambia de archivo
+- Al volver al archivo con la pregunta activa, las decoraciones se restauran automáticamente
+
+### Cómo Probar
+
+1. **Para Item 1 (Selección Aleatoria):**
+   - Usar Cursor Chat para generar código en múltiples archivos simultáneamente
+   - Verificar en la consola que se selecciona un archivo diferente cada vez
+   - La pregunta debe aparecer en archivos diferentes (no siempre en el último)
+
+2. **Para Item 2 (Persistencia):**
+   - Generar una pregunta en un archivo
+   - Abrir otro archivo diferente
+   - Volver al archivo con la pregunta
+   - Verificar que el color violeta y el resaltado siguen presentes
+
+### Notas Técnicas
+
+- No se requirieron cambios en extension.ts ni en otros archivos
+- El sistema de persistencia usa document.uri.toString() como clave única
+- Las decoraciones se guardan en Maps que se mantienen entre cambios de editor
+- La restauración es automática y transparente al usuario
+
+═══════════════════════════════════════════════════════════════════════════
+
+## CORRECCIÓN IMPLEMENTADA - 21 de Octubre 2025 (TARDE)
+
+### ✅ Item: Apertura Automática del Archivo Seleccionado Aleatoriamente
+
+**Problema Identificado:**
+La funcionalidad de selección aleatoria entre múltiples archivos estaba incompleta:
+- ✅ AICodeDetector.ts seleccionaba correctamente un archivo aleatorio
+- ❌ AnnotationChallenge.ts NO abría ni mostraba el archivo al usuario
+- ❌ La pregunta se generaba en segundo plano sin que el usuario la viera
+
+**Causa Raíz:**
+En AnnotationChallenge.ts, el método getDocument() solo usaba:
+- vscode.workspace.openTextDocument() - Carga el documento en memoria
+- Faltaba: vscode.window.showTextDocument() - Muestra el documento al usuario
+
+**Archivo Modificado:** src/services/quiz/AnnotationChallenge.ts
+
+**Cambios Implementados:**
+
+1. **Mostrar el documento al usuario (líneas 65-70):**
+   - Después de obtener el documento
+   - Usa vscode.window.showTextDocument() con opciones:
+     * viewColumn: Active - Abre en la columna activa
+     * preserveFocus: false - Pone el foco en el nuevo documento
+     * preview: false - Mantiene el archivo abierto (no en preview)
+
+2. **Navegar a la línea de la pregunta (líneas 131-140):**
+   - Después de insertar el comentario de la pregunta
+   - Obtiene el editor activo
+   - Crea una posición en la línea de inicio de la inserción
+   - Establece la selección del editor
+   - Usa revealRange() para centrar la vista en la pregunta
+
+**Flujo Completo Ahora:**
+
+1. AI modifica 3 archivos → AICodeDetector acumula inserciones
+2. Después de 5 segundos → Selecciona archivo aleatorio
+3. AnnotationChallenge.createChallenge() recibe la inserción
+4. ✅ NUEVO: Abre el archivo en el editor activo
+5. Genera la pregunta con Claude
+6. Inserta el comentario con la pregunta
+7. ✅ NUEVO: Navega a la línea de la pregunta (centrada en pantalla)
+8. Aplica decoraciones (color violeta + resaltado)
+
+**Resultado Final:**
+
+✅ Cuando la IA modifica múltiples archivos:
+- Se selecciona uno aleatoriamente
+- El archivo se abre automáticamente en el editor
+- El cursor se posiciona en la pregunta generada
+- La vista se centra en la pregunta (InCenter)
+- El usuario ve inmediatamente dónde responder
+- Las decoraciones (color violeta + resaltado) se aplican correctamente
+
+**Cómo Probar:**
+
+1. Generar código con la IA en múltiples archivos (ej: 3 funciones en 3 archivos diferentes)
+2. Verificar que se abre uno de los archivos (no siempre el último)
+3. Confirmar que el cursor está posicionado en la pregunta
+4. Validar que la vista está centrada en la pregunta
+5. Verificar que las decoraciones (violeta + resaltado) son visibles
+
+═══════════════════════════════════════════════════════════════════════════

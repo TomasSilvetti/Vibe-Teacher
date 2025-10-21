@@ -217,11 +217,14 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 12px;
         }
 
         .toggle-label {
             font-weight: 500;
             font-size: 14px;
+            flex: 1;
+            min-width: 0;
         }
 
         .toggle-switch {
@@ -232,6 +235,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             border-radius: 12px;
             cursor: pointer;
             transition: background 0.3s ease;
+            flex-shrink: 0;
         }
 
         .toggle-switch.active {
@@ -347,7 +351,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             font-size: 13px;
             line-height: 1.6;
             margin-bottom: 16px;
-            color: var(--vscode-foreground);
+            color: #9333ea;
         }
 
         .validate-button {

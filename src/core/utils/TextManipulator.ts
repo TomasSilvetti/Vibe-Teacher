@@ -81,6 +81,82 @@ export class TextManipulator {
     }
 
     /**
+     * Feature 2: Check if response contains answer completion keyword "..."
+     * Only detects "..." within the response block, not in code
+     * IMPORTANT: Only returns true if the line contains EXACTLY "..." (ignoring whitespace)
+     */
+    public static containsAnswerKeyword(
+        document: vscode.TextDocument,
+        startLine: number,
+        endLine: number
+    ): boolean {
+        let inResponseBlock = false;
+
+        for (let i = startLine; i <= endLine && i < document.lineCount; i++) {
+            const line = document.lineAt(i).text;
+            
+            if (line.includes('>>> Respuesta:')) {
+                inResponseBlock = true;
+                continue;
+            }
+            
+            if (line.includes('<<<')) {
+                break;
+            }
+            
+            if (inResponseBlock) {
+                // Remove comment syntax to check actual content
+                const cleaned = this.removeCommentSyntax(line, document.languageId);
+                // Check for EXACTLY three dots and nothing else (only whitespace allowed)
+                // This ensures we only detect when the user types exactly "..." as their complete response
+                if (cleaned === '...') {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Feature 3: Check if response contains skip keyword "omitir"
+     * Only detects "omitir" within the response block
+     * IMPORTANT: Only returns true if "omitir" is the complete response on a line
+     */
+    public static containsSkipKeyword(
+        document: vscode.TextDocument,
+        startLine: number,
+        endLine: number
+    ): boolean {
+        let inResponseBlock = false;
+
+        for (let i = startLine; i <= endLine && i < document.lineCount; i++) {
+            const line = document.lineAt(i).text;
+            
+            if (line.includes('>>> Respuesta:')) {
+                inResponseBlock = true;
+                continue;
+            }
+            
+            if (line.includes('<<<')) {
+                break;
+            }
+            
+            if (inResponseBlock) {
+                // Remove comment syntax to check actual content
+                const cleaned = this.removeCommentSyntax(line, document.languageId);
+                // Check if the line contains ONLY the word "omitir" (case-insensitive)
+                // This ensures we only detect when the user types "omitir" as their complete response
+                if (cleaned.toLowerCase() === 'omitir') {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Remove all VibeTeacher comments from a document
      */
     public static async removeQuestionBlock(

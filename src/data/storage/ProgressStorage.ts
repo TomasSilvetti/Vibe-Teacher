@@ -14,6 +14,7 @@ export interface AnswerRecord {
     language: string;
     fileName: string;
     timeToAnswer: number; // in seconds
+    skipped?: boolean; // Feature 3: Track if question was skipped
 }
 
 /**
@@ -25,6 +26,7 @@ export interface DailyStats {
     correctAnswers: number;
     totalAnswers: number;
     averageTimeToAnswer: number;
+    skippedQuestions?: number; // Feature 3: Track skipped questions
 }
 
 /**
@@ -116,7 +118,8 @@ export class ProgressStorage {
             pausesCompleted: 0,
             correctAnswers: 0,
             totalAnswers: 0,
-            averageTimeToAnswer: 0
+            averageTimeToAnswer: 0,
+            skippedQuestions: 0
         };
     }
 
@@ -132,19 +135,26 @@ export class ProgressStorage {
             pausesCompleted: 0,
             correctAnswers: 0,
             totalAnswers: 0,
-            averageTimeToAnswer: 0
+            averageTimeToAnswer: 0,
+            skippedQuestions: 0
         };
 
-        // Update stats
-        currentStats.pausesCompleted += 1;
-        currentStats.totalAnswers += 1;
-        if (record.isCorrect) {
-            currentStats.correctAnswers += 1;
-        }
+        // Feature 3: Handle skipped questions
+        if (record.skipped) {
+            currentStats.skippedQuestions = (currentStats.skippedQuestions || 0) + 1;
+            // Don't count as completed pause when skipped
+        } else {
+            // Update stats only for non-skipped questions
+            currentStats.pausesCompleted += 1;
+            currentStats.totalAnswers += 1;
+            if (record.isCorrect) {
+                currentStats.correctAnswers += 1;
+            }
 
-        // Update average time
-        const totalTime = currentStats.averageTimeToAnswer * (currentStats.totalAnswers - 1) + record.timeToAnswer;
-        currentStats.averageTimeToAnswer = totalTime / currentStats.totalAnswers;
+            // Update average time only for non-skipped questions
+            const totalTime = currentStats.averageTimeToAnswer * (currentStats.totalAnswers - 1) + record.timeToAnswer;
+            currentStats.averageTimeToAnswer = totalTime / currentStats.totalAnswers;
+        }
 
         allStats[dateKey] = currentStats;
         await this.context.globalState.update(this.STATS_KEY, allStats);
