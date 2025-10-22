@@ -5,6 +5,7 @@ import { SidebarProvider } from './ui/sidebar/SidebarProvider';
 import { AICodeDetector } from './services/analyzer/AICodeDetector';
 import { AnnotationChallenge } from './services/quiz/AnnotationChallenge';
 import { ExtensionStatus } from './core/types/ExtensionState';
+import { StudyWalkthroughDetector } from './services/study/StudyWalkthroughDetector';
 
 export function activate(context: vscode.ExtensionContext) {
     console.log('VibeTeacher extension is now active!');
@@ -21,12 +22,28 @@ export function activate(context: vscode.ExtensionContext) {
     const aiCodeDetector = new AICodeDetector(context);
     context.subscriptions.push(aiCodeDetector);
 
+    // Initialize Study Walkthrough detector
+    const studyWalkthroughDetector = new StudyWalkthroughDetector(context);
+    context.subscriptions.push(studyWalkthroughDetector);
+
     // Initialize annotation challenge
     const annotationChallenge = new AnnotationChallenge(context);
     context.subscriptions.push(annotationChallenge);
     
     // Connect AICodeDetector with AnnotationChallenge to prevent double detection
     annotationChallenge.setAICodeDetector(aiCodeDetector);
+
+    // Set up active challenge checker to prevent duplicate questions on the same file
+    aiCodeDetector.setActiveChallengeChecker((filePath: string) => {
+        const activeChallenges = annotationChallenge.getActiveChallenges();
+        return activeChallenges.some(challenge => challenge.document.fileName === filePath);
+    });
+
+    // Set up review mode checker to control AI detection
+    // Review Mode allows AI code detection when enabled
+    aiCodeDetector.setReviewModeChecker(() => {
+        return sidebarProvider.isReviewModeEnabled();
+    });
 
     // Register sidebar provider
     const sidebarProvider = new SidebarProvider(context, statusBarManager, annotationChallenge);
@@ -36,6 +53,9 @@ export function activate(context: vscode.ExtensionContext) {
             sidebarProvider
         )
     );
+
+    // Assign Study Walkthrough detector to sidebar
+    sidebarProvider.setStudyWalkthroughDetector(studyWalkthroughDetector);
 
     // Register toggle command
     const toggleCommand = vscode.commands.registerCommand(
@@ -86,6 +106,27 @@ export function activate(context: vscode.ExtensionContext) {
         }
     );
     context.subscriptions.push(diagnosticCommand);
+
+    // Feature: Register start walkthrough command
+    const startWalkthroughCommand = vscode.commands.registerCommand(
+        'vibeteacher.startWalkthrough',
+        async () => {
+            const fragments = studyWalkthroughDetector.getDetectedFragments();
+            
+            if (fragments.length === 0) {
+                vscode.window.showWarningMessage('No hay fragmentos detectados');
+                return;
+            }
+
+            vscode.window.showInformationMessage(
+                `Iniciando Study Walkthrough con ${fragments.length} ${fragments.length === 1 ? 'fragmento' : 'fragmentos'}`
+            );
+            
+            // TODO: Implementar la interfaz de walkthrough en futuras fases
+            console.log('[Extension] Study Walkthrough iniciado con fragmentos:', fragments);
+        }
+    );
+    context.subscriptions.push(startWalkthroughCommand);
 
     // Feature 5: Register debug command to check if extension is detecting changes
     const debugCommand = vscode.commands.registerCommand(
@@ -174,6 +215,11 @@ INSTRUCTIONS FOR CLAUDE CODE:
             sidebarProvider.updateCurrentChallenge(undefined);
         } else {
             statusBarManager.updateStatus(ExtensionStatus.Active);
+            // Automatically enable Study Walkthrough when extension is activated
+            console.log('[Extension] Activating Study Walkthrough automatically');
+            studyWalkthroughDetector.enableDetection();
+            // Trigger UI update
+            sidebarProvider.refreshStats();
         }
     });
 

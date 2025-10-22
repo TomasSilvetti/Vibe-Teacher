@@ -26,6 +26,12 @@ export class AICodeDetector {
     // Feature 3: Track known files to detect new ones
     private knownFiles: Set<string> = new Set();
 
+    // Feature 5: Callback to check if a file has an active challenge
+    private hasActiveChallengeForFile?: (filePath: string) => boolean;
+
+    // Feature 6: Callback to check if Review Mode is enabled
+    private isReviewModeChecker?: () => boolean;
+
     constructor(private context: vscode.ExtensionContext) {
         this.initialize();
     }
@@ -315,6 +321,20 @@ export class AICodeDetector {
      * Accumulate insertions and manage session timeout for random selection
      */
     private accumulateInsertion(insertion: AICodeInsertion): void {
+        // CRITICAL: Check if Review Mode is enabled
+        // If Review Mode is disabled, don't process this insertion
+        if (this.isReviewModeChecker && !this.isReviewModeChecker()) {
+            console.log(`[AICodeDetector] ⏭️ Review Mode disabled, skipping detection: ${insertion.document}`);
+            return;
+        }
+
+        // CRITICAL: Check if there's already an active challenge for this file
+        // This is MORE reliable than time-based cooldown and prevents duplicate questions
+        if (this.hasActiveChallengeForFile && this.hasActiveChallengeForFile(insertion.document)) {
+            console.log(`[AICodeDetector] ⏭️ File already has active challenge, skipping: ${insertion.document}`);
+            return;
+        }
+
         const fileKey = `${insertion.document}-${insertion.startLine}`;
         
         // Check if this file was recently processed
@@ -551,6 +571,24 @@ export class AICodeDetector {
                text.includes('>>> Respuesta:') || 
                text.includes('<<<') ||
                text.includes('(Las líneas');
+    }
+
+    /**
+     * Set callback to check if a file has an active challenge
+     * This prevents creating duplicate challenges for the same file
+     */
+    public setActiveChallengeChecker(checker: (filePath: string) => boolean): void {
+        this.hasActiveChallengeForFile = checker;
+        console.log('[AICodeDetector] ✅ Active challenge checker registered');
+    }
+
+    /**
+     * Set callback to check if Review Mode is enabled
+     * When Review Mode is disabled, AI code detection is ignored
+     */
+    public setReviewModeChecker(checker: () => boolean): void {
+        this.isReviewModeChecker = checker;
+        console.log('[AICodeDetector] ✅ Review Mode checker registered');
     }
 
     /**

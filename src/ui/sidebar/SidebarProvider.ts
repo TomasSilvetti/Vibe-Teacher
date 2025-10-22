@@ -12,6 +12,10 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     private _view?: vscode.WebviewView;
     private currentChallenge?: ActiveChallenge;
     private progressStorage: ProgressStorage;
+    private studyWalkthroughDetector?: any; // Will be StudyWalkthroughDetector
+    private isStudyWalkthroughEnabled: boolean = false;
+    private studyFragmentCount: number = 0;
+    private _isReviewModeEnabled: boolean = false;
 
     constructor(
         private readonly context: vscode.ExtensionContext,
@@ -50,6 +54,15 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                 case 'updateConfig':
                     await this.handleConfigUpdate(message.config);
                     break;
+                case 'toggleStudyWalkthrough':
+                    await this.handleToggleStudyWalkthrough();
+                    break;
+                case 'startWalkthrough':
+                    await this.handleStartWalkthrough();
+                    break;
+                case 'toggleReviewMode':
+                    await this.handleToggleReviewMode();
+                    break;
             }
         });
 
@@ -86,6 +99,85 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         vscode.window.showInformationMessage('Configuración actualizada');
     }
 
+    private async handleToggleStudyWalkthrough(): Promise<void> {
+        if (!this.studyWalkthroughDetector) {
+            vscode.window.showWarningMessage('Study Walkthrough no está disponible');
+            return;
+        }
+
+        // Exclusión mutua: al activar Study Walkthrough, desactivar Review Mode
+        if (!this.isStudyWalkthroughEnabled && this._isReviewModeEnabled) {
+            this._isReviewModeEnabled = false;
+            vscode.window.showInformationMessage('Review Mode desactivado (Study Walkthrough activado)');
+        }
+
+        this.isStudyWalkthroughEnabled = !this.isStudyWalkthroughEnabled;
+        
+        if (this.isStudyWalkthroughEnabled) {
+            this.studyWalkthroughDetector.enableDetection();
+            vscode.window.showInformationMessage('Study Walkthrough activado - comenzando a detectar fragmentos');
+        } else {
+            this.studyWalkthroughDetector.disableDetection();
+            vscode.window.showInformationMessage('Study Walkthrough desactivado');
+        }
+
+        await this.sendStateUpdate();
+    }
+
+    private async handleToggleReviewMode(): Promise<void> {
+        // Exclusión mutua: al activar Review Mode, desactivar Study Walkthrough
+        if (!this._isReviewModeEnabled && this.isStudyWalkthroughEnabled) {
+            this.isStudyWalkthroughEnabled = false;
+            if (this.studyWalkthroughDetector) {
+                this.studyWalkthroughDetector.disableDetection();
+            }
+            vscode.window.showInformationMessage('Study Walkthrough desactivado (Review Mode activado)');
+        }
+
+        // Toggle Review Mode
+        this._isReviewModeEnabled = !this._isReviewModeEnabled;
+        
+        if (this._isReviewModeEnabled) {
+            vscode.window.showInformationMessage('Review Mode activado - detectando código generado por IA');
+        } else {
+            vscode.window.showInformationMessage('Review Mode desactivado');
+        }
+
+        await this.sendStateUpdate();
+    }
+
+    private async handleStartWalkthrough(): Promise<void> {
+        if (!this.studyWalkthroughDetector) {
+            vscode.window.showWarningMessage('Study Walkthrough no está disponible');
+            return;
+        }
+
+        const fragments = this.studyWalkthroughDetector.getDetectedFragments();
+        
+        if (fragments.length === 0) {
+            vscode.window.showWarningMessage('No hay fragmentos detectados para iniciar el estudio');
+            return;
+        }
+
+        // Ejecutar comando para iniciar el walkthrough
+        await vscode.commands.executeCommand('vibeteacher.startWalkthrough');
+    }
+
+    /**
+     * Asigna el detector de Study Walkthrough
+     */
+    public setStudyWalkthroughDetector(detector: any): void {
+        this.studyWalkthroughDetector = detector;
+        
+        // Escuchar cambios de estado de detección
+        if (detector && detector.onDetectionStateChanged) {
+            detector.onDetectionStateChanged((state: any) => {
+                this.studyFragmentCount = state.fragmentCount;
+                this.sendStateUpdate();
+            });
+        }
+    }
+
     private async sendStateUpdate(): Promise<void> {
         if (this._view) {
             const stateManager = StateManager.getInstance();
@@ -105,6 +197,13 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                     question: this.currentChallenge.question,
                     lines: this.currentChallenge.highlightedLines
                 } : null,
+                studyWalkthrough: {
+                    isEnabled: this.isStudyWalkthroughEnabled,
+                    fragmentCount: this.studyFragmentCount
+                },
+                reviewMode: {
+                    isEnabled: this._isReviewModeEnabled
+                },
                 stats: {
                     todayPauses: todayStats.pausesCompleted,
                     todayAccuracy: accuracy,
@@ -133,6 +232,13 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
      */
     public async refreshStats(): Promise<void> {
         await this.sendStateUpdate();
+    }
+
+    /**
+     * Check if Review Mode is enabled
+     */
+    public isReviewModeEnabled(): boolean {
+        return this._isReviewModeEnabled;
     }
 
     private getHtmlContent(webview: vscode.Webview): string {
@@ -440,6 +546,149 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         .config-select:focus {
             outline: 1px solid rgba(147, 51, 234, 0.5);
         }
+
+        .walkthrough-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 24px;
+            padding: 16px;
+            background: var(--vscode-editor-background);
+            border-radius: 8px;
+            border: 1px solid var(--vscode-panel-border);
+        }
+
+        .walkthrough-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .walkthrough-toggle {
+            position: relative;
+            width: 48px;
+            height: 24px;
+            background: var(--vscode-button-secondaryBackground);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+            flex-shrink: 0;
+            border: none;
+            padding: 0;
+        }
+
+        .walkthrough-toggle.active {
+            background: linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%);
+        }
+
+        .walkthrough-slider {
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.3s ease;
+        }
+
+        .walkthrough-toggle.active .walkthrough-slider {
+            transform: translateX(24px);
+        }
+
+        .walkthrough-counter {
+            padding: 8px 12px;
+            background: rgba(59, 130, 246, 0.15);
+            border-radius: 6px;
+            text-align: center;
+            font-size: 12px;
+            font-weight: 600;
+            color: #60a5fa;
+            margin-bottom: 8px;
+        }
+
+        .walkthrough-button {
+            width: 100%;
+            padding: 10px 16px;
+            background: linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .walkthrough-button:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+        }
+
+        .walkthrough-button:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .walkthrough-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .review-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 24px;
+            padding: 16px;
+            background: var(--vscode-editor-background);
+            border-radius: 8px;
+            border: 1px solid var(--vscode-panel-border);
+        }
+
+        .review-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .review-toggle {
+            position: relative;
+            width: 48px;
+            height: 24px;
+            background: var(--vscode-button-secondaryBackground);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+            flex-shrink: 0;
+            border: none;
+            padding: 0;
+        }
+
+        .review-toggle.active {
+            background: linear-gradient(135deg, #9333ea 0%, #c084fc 100%);
+        }
+
+        .review-toggle:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .review-slider {
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.3s ease;
+        }
+
+        .review-toggle.active .review-slider {
+            transform: translateX(24px);
+        }
     </style>
 </head>
 <body>
@@ -467,6 +716,33 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                 <span class="status-dot"></span>
                 <span>Inactivo</span>
             </span>
+        </div>
+    </div>
+
+    <div class="walkthrough-container" id="walkthroughContainer" style="display: none;">
+        <div class="walkthrough-header">
+            <span class="toggle-label">Study Walkthrough</span>
+            <button class="walkthrough-toggle" id="walkthroughToggle">
+                <div class="walkthrough-slider"></div>
+            </button>
+        </div>
+        <div class="walkthrough-counter" id="walkthroughCounter">
+            0 fragmentos detectados
+        </div>
+        <button class="walkthrough-button" id="startWalkthroughButton" disabled>
+            ▶ Iniciar estudio
+        </button>
+    </div>
+
+    <div class="review-container" id="reviewContainer" style="display: none;">
+        <div class="review-header">
+            <span class="toggle-label">Review Mode</span>
+            <button class="review-toggle" id="reviewToggle" disabled>
+                <div class="review-slider"></div>
+            </button>
+        </div>
+        <div class="toggle-description">
+            Detecta código generado por IA y hace preguntas sobre él
         </div>
     </div>
 
@@ -551,6 +827,16 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         const recentActivity = document.getElementById('recentActivity');
         const difficultySelect = document.getElementById('difficultySelect');
         const frequencySelect = document.getElementById('frequencySelect');
+        
+        // Study Walkthrough elements
+        const walkthroughContainer = document.getElementById('walkthroughContainer');
+        const walkthroughToggle = document.getElementById('walkthroughToggle');
+        const walkthroughCounter = document.getElementById('walkthroughCounter');
+        const startWalkthroughButton = document.getElementById('startWalkthroughButton');
+
+        // Review Mode elements
+        const reviewContainer = document.getElementById('reviewContainer');
+        const reviewToggle = document.getElementById('reviewToggle');
 
         // Request initial state
         vscode.postMessage({ type: 'getState' });
@@ -584,6 +870,21 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             });
         });
 
+        // Handle Study Walkthrough toggle
+        walkthroughToggle.addEventListener('click', () => {
+            vscode.postMessage({ type: 'toggleStudyWalkthrough' });
+        });
+
+        // Handle Start Walkthrough button
+        startWalkthroughButton.addEventListener('click', () => {
+            vscode.postMessage({ type: 'startWalkthrough' });
+        });
+
+        // Handle Review Mode toggle
+        reviewToggle.addEventListener('click', () => {
+            vscode.postMessage({ type: 'toggleReviewMode' });
+        });
+
         // Handle messages from extension
         window.addEventListener('message', event => {
             const message = event.data;
@@ -594,7 +895,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         });
 
         function updateUI(data) {
-            const { isActive, hasActiveChallenge, challenge, stats, config } = data;
+            const { isActive, hasActiveChallenge, challenge, stats, config, studyWalkthrough, reviewMode } = data;
 
             // Update activation state
             if (isActive) {
@@ -605,6 +906,8 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                 statusBadge.classList.add('active');
                 statusBadge.innerHTML = '<span class="status-dot"></span><span>Activo</span>';
                 toggleDescription.textContent = 'VibeTeacher está monitoreando tu código y creará pausas educativas cuando detecte código generado por IA.';
+                walkthroughContainer.style.display = 'flex';
+                reviewContainer.style.display = 'flex'; // Show review mode when active
             } else {
                 toggleSwitch.classList.remove('active');
                 logo.classList.remove('active');
@@ -613,6 +916,37 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                 statusBadge.classList.add('inactive');
                 statusBadge.innerHTML = '<span class="status-dot"></span><span>Inactivo</span>';
                 toggleDescription.textContent = 'La extensión está inactiva. Actívala para comenzar a aprender.';
+                walkthroughContainer.style.display = 'none';
+                reviewContainer.style.display = 'none'; // Hide review mode when inactive
+            }
+
+            // Update Study Walkthrough state
+            if (studyWalkthrough) {
+                if (studyWalkthrough.isEnabled) {
+                    walkthroughToggle.classList.add('active');
+                    reviewToggle.disabled = true; // Disable review mode when walkthrough is active
+                } else {
+                    walkthroughToggle.classList.remove('active');
+                    reviewToggle.disabled = isActive ? false : true; // Enable review mode only if extension is active
+                }
+                
+                const count = studyWalkthrough.fragmentCount;
+                walkthroughCounter.textContent = count === 1 
+                    ? '1 fragmento detectado' 
+                    : count + ' fragmentos detectados';
+                
+                startWalkthroughButton.disabled = count === 0;
+            }
+
+            // Update Review Mode state
+            if (reviewMode) {
+                if (reviewMode.isEnabled) {
+                    reviewToggle.classList.add('active');
+                    walkthroughToggle.disabled = true; // Disable walkthrough when review mode is active
+                } else {
+                    reviewToggle.classList.remove('active');
+                    walkthroughToggle.disabled = isActive ? false : true; // Enable walkthrough only if extension is active
+                }
             }
 
             // Update challenge section

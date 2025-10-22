@@ -1,0 +1,361 @@
+import * as vscode from 'vscode';
+import { CodeFragment, StudyWalkthroughState, DetectionStateChange } from '../../types/StudyWalkthrough';
+import { StateManager } from '../../core/config/StateManager';
+
+/**
+ * Detecta fragmentos de código para Study Walkthrough
+ * Acumula todos los fragmentos detectados y aplica agrupación inteligente
+ */
+export class StudyWalkthroughDetector {
+    private _onDetectionStateChanged = new vscode.EventEmitter<DetectionStateChange>();
+    public readonly onDetectionStateChanged = this._onDetectionStateChanged.event;
+
+    private isDetecting: boolean = false;
+    private detectedFragments: CodeFragment[] = [];
+    private knownFiles: Set<string> = new Set();
+    
+    // Configuración de detección
+    private readonly MIN_FRAGMENT_LINES = 3;
+    private readonly EXCLUDED_EXTENSIONS = ['.md', '.txt', '.json', '.env', '.gitignore', '.yml', '.yaml', '.lock', '.log'];
+    private readonly LINE_DELTA_THRESHOLD = 5; // Líneas máximas de diferencia para agrupar
+
+    constructor(private context: vscode.ExtensionContext) {
+        this.initialize();
+    }
+
+    private initialize(): void {
+        console.log('[StudyWalkthroughDetector] Initializing...');
+
+        // Escuchar cambios en documentos
+        const changeDisposable = vscode.workspace.onDidChangeTextDocument(
+            (event) => this.handleDocumentChange(event)
+        );
+        this.context.subscriptions.push(changeDisposable);
+        console.log('[StudyWalkthroughDetector] ✅ Registered onDidChangeTextDocument listener');
+
+        // Escuchar creación de archivos
+        const createDisposable = vscode.workspace.onDidCreateFiles(
+            (event) => this.handleFileCreation(event)
+        );
+        this.context.subscriptions.push(createDisposable);
+        console.log('[StudyWalkthroughDetector] ✅ Registered onDidCreateFiles listener');
+
+        // Escuchar guardado de archivos
+        const saveDisposable = vscode.workspace.onDidSaveTextDocument(
+            (document) => this.handleFileSave(document)
+        );
+        this.context.subscriptions.push(saveDisposable);
+        console.log('[StudyWalkthroughDetector] ✅ Registered onDidSaveTextDocument listener');
+
+        // Inicializar archivos conocidos
+        this.initializeKnownFiles();
+    }
+
+    /**
+     * Inicializa el conjunto de archivos conocidos en el workspace
+     */
+    private async initializeKnownFiles(): Promise<void> {
+        try {
+            const files = await vscode.workspace.findFiles(
+                '**/*.{ts,tsx,js,jsx,py,java,go,rb,php,cs,cpp,c,rs,swift,kt}',
+                '**/node_modules/**'
+            );
+            for (const file of files) {
+                this.knownFiles.add(file.fsPath);
+            }
+            console.log(`[StudyWalkthroughDetector] 📚 Initialized with ${this.knownFiles.size} known files`);
+        } catch (error) {
+            console.error('[StudyWalkthroughDetector] Error initializing known files:', error);
+        }
+    }
+
+    /**
+     * Maneja cambios en documentos
+     */
+    private handleDocumentChange(event: vscode.TextDocumentChangeEvent): void {
+        if (!this.isDetecting) {
+            return;
+        }
+
+        const filePath = event.document.fileName;
+
+        // Agregar a archivos conocidos si es nuevo
+        if (!this.knownFiles.has(filePath)) {
+            this.knownFiles.add(filePath);
+        }
+
+        // Procesar cambios
+        if (event.contentChanges.length === 0) {
+            return;
+        }
+
+        for (const change of event.contentChanges) {
+            // Saltar cambios de VibeTeacher
+            if (this.isVibeTeacherComment(change.text)) {
+                continue;
+            }
+
+            if (this.isSubstantialChange(change)) {
+                this.detectAndAccumulateFragment(event.document, change);
+            }
+        }
+    }
+
+    /**
+     * Maneja creación de archivos
+     */
+    private async handleFileCreation(event: vscode.FileCreateEvent): Promise<void> {
+        if (!this.isDetecting) {
+            return;
+        }
+
+        console.log(`[StudyWalkthroughDetector] 📁 File creation event: ${event.files.length} file(s)`);
+
+        for (const uri of event.files) {
+            try {
+                const document = await vscode.workspace.openTextDocument(uri);
+                this.knownFiles.add(document.fileName);
+                
+                if (this.isSubstantialFile(document)) {
+                    this.detectFragmentFromFile(document);
+                }
+            } catch (error) {
+                console.error(`[StudyWalkthroughDetector] Error processing created file:`, error);
+            }
+        }
+    }
+
+    /**
+     * Maneja guardado de archivos
+     */
+    private handleFileSave(document: vscode.TextDocument): void {
+        if (!this.isDetecting) {
+            return;
+        }
+
+        if (this.isSubstantialFile(document)) {
+            this.detectFragmentFromFile(document);
+        }
+    }
+
+    /**
+     * Detecta un fragmento desde un cambio de documento
+     */
+    private detectAndAccumulateFragment(
+        document: vscode.TextDocument,
+        change: vscode.TextDocumentContentChangeEvent
+    ): void {
+        const startLine = change.range.start.line;
+        const endLine = startLine + change.text.split('\n').length - 1;
+        const lineCount = endLine - startLine + 1;
+
+        if (lineCount < this.MIN_FRAGMENT_LINES) {
+            return;
+        }
+
+        const fragment: CodeFragment = {
+            id: this.generateFragmentId(),
+            filePath: document.fileName,
+            startLine,
+            endLine,
+            content: change.text,
+            timestamp: new Date(),
+            language: document.languageId
+        };
+
+        this.addFragment(fragment);
+    }
+
+    /**
+     * Detecta un fragmento desde un archivo completo
+     */
+    private detectFragmentFromFile(document: vscode.TextDocument): void {
+        const lineCount = document.lineCount;
+
+        if (lineCount < this.MIN_FRAGMENT_LINES) {
+            return;
+        }
+
+        const fragment: CodeFragment = {
+            id: this.generateFragmentId(),
+            filePath: document.fileName,
+            startLine: 0,
+            endLine: lineCount - 1,
+            content: document.getText(),
+            timestamp: new Date(),
+            language: document.languageId
+        };
+
+        this.addFragment(fragment);
+    }
+
+    /**
+     * Agrega un fragmento, aplicando agrupación inteligente
+     */
+    private addFragment(newFragment: CodeFragment): void {
+        // Buscar fragmento existente para agrupar
+        const existingIndex = this.detectedFragments.findIndex(
+            (frag) => this.shouldGroupFragments(frag, newFragment)
+        );
+
+        if (existingIndex >= 0) {
+            // Agrupar: expandir el fragmento existente
+            const existing = this.detectedFragments[existingIndex];
+            existing.startLine = Math.min(existing.startLine, newFragment.startLine);
+            existing.endLine = Math.max(existing.endLine, newFragment.endLine);
+            existing.content = this.mergeFragmentContent(existing, newFragment);
+            existing.timestamp = new Date();
+            console.log(`[StudyWalkthroughDetector] 🔗 Fragmento agrupado con existente`);
+        } else {
+            // Nuevo fragmento
+            this.detectedFragments.push(newFragment);
+            console.log(`[StudyWalkthroughDetector] ➕ Nuevo fragmento detectado. Total: ${this.detectedFragments.length}`);
+        }
+
+        // Emitir evento de cambio
+        this.emitStateChange();
+    }
+
+    /**
+     * Determina si dos fragmentos deben agruparse
+     * Criterio: mismo archivo y líneas cercanas (delta < threshold)
+     */
+    private shouldGroupFragments(frag1: CodeFragment, frag2: CodeFragment): boolean {
+        // Mismo archivo
+        if (frag1.filePath !== frag2.filePath) {
+            return false;
+        }
+
+        // Líneas cercanas
+        const delta = Math.min(
+            Math.abs(frag1.startLine - frag2.endLine),
+            Math.abs(frag2.startLine - frag1.endLine)
+        );
+
+        return delta < this.LINE_DELTA_THRESHOLD;
+    }
+
+    /**
+     * Fusiona el contenido de dos fragmentos
+     */
+    private mergeFragmentContent(frag1: CodeFragment, frag2: CodeFragment): string {
+        // Aquí simplemente retornamos el contenido del nuevo fragmento
+        // En una implementación más sofisticada, podríamos hacer merge inteligente
+        return frag2.content;
+    }
+
+    /**
+     * Verifica si un cambio es sustancial
+     */
+    private isSubstantialChange(change: vscode.TextDocumentContentChangeEvent): boolean {
+        const text = change.text;
+        const lineCount = text.split('\n').length;
+        
+        return lineCount >= this.MIN_FRAGMENT_LINES || text.length > 50;
+    }
+
+    /**
+     * Verifica si un archivo es sustancial
+     */
+    private isSubstantialFile(document: vscode.TextDocument): boolean {
+        // Excluir archivos por extensión
+        if (this.isExcludedFile(document.fileName)) {
+            return false;
+        }
+
+        // Verificar que tenga suficiente contenido
+        return document.lineCount >= this.MIN_FRAGMENT_LINES;
+    }
+
+    /**
+     * Verifica si es un archivo excluido
+     */
+    private isExcludedFile(fileName: string): boolean {
+        return this.EXCLUDED_EXTENSIONS.some(ext => fileName.endsWith(ext));
+    }
+
+    /**
+     * Verifica si es un comentario de VibeTeacher
+     */
+    private isVibeTeacherComment(text: string): boolean {
+        return text.includes('VibeTeacher:') || 
+               text.includes('>>> Respuesta:') || 
+               text.includes('<<<') ||
+               text.includes('(Las líneas');
+    }
+
+    /**
+     * Genera un ID único para un fragmento
+     */
+    private generateFragmentId(): string {
+        return `fragment-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    }
+
+    /**
+     * Emite evento de cambio de estado
+     */
+    private emitStateChange(): void {
+        this._onDetectionStateChanged.fire({
+            isDetecting: this.isDetecting,
+            fragmentCount: this.detectedFragments.length,
+            timestamp: new Date()
+        });
+    }
+
+    /**
+     * Activa la detección
+     */
+    public enableDetection(): void {
+        if (this.isDetecting) {
+            return;
+        }
+
+        this.isDetecting = true;
+        this.detectedFragments = [];
+        console.log('[StudyWalkthroughDetector] ✅ Detección activada');
+        this.emitStateChange();
+    }
+
+    /**
+     * Desactiva la detección
+     */
+    public disableDetection(): void {
+        if (!this.isDetecting) {
+            return;
+        }
+
+        this.isDetecting = false;
+        this.detectedFragments = [];
+        console.log('[StudyWalkthroughDetector] ❌ Detección desactivada');
+        this.emitStateChange();
+    }
+
+    /**
+     * Obtiene los fragmentos detectados
+     */
+    public getDetectedFragments(): CodeFragment[] {
+        return [...this.detectedFragments];
+    }
+
+    /**
+     * Obtiene el número de fragmentos detectados
+     */
+    public getFragmentCount(): number {
+        return this.detectedFragments.length;
+    }
+
+    /**
+     * Limpia los fragmentos detectados
+     */
+    public clearFragments(): void {
+        this.detectedFragments = [];
+        this.emitStateChange();
+    }
+
+    /**
+     * Libera recursos
+     */
+    public dispose(): void {
+        this._onDetectionStateChanged.dispose();
+    }
+}
