@@ -31,6 +31,8 @@ export interface CodeFragment {
     timestamp: Date;
     language: string;
     explanation?: string;
+    relevantLines?: number[];
+    commentRange?: { startLine: number; endLine: number };
 }
 
 /**
@@ -50,4 +52,14 @@ export interface DetectionStateChange {
     isDetecting: boolean;
     fragmentCount: number;
     timestamp: Date;
+}
+
+/**
+ * Información del progreso de navegación en el walkthrough
+ */
+export interface WalkthroughProgress {
+    currentIndex: number;
+    totalFragments: number;
+    currentFile: string;
+    currentLines: { start: number; end: number };
 }

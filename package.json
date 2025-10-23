@@ -11,12 +11,7 @@
     "Other"
   ],
   "activationEvents": [
-    "onLanguage:typescript",
-    "onLanguage:javascript",
-    "onLanguage:python",
-    "onLanguage:java",
-    "onLanguage:cpp",
-    "onLanguage:csharp"
+    "onStartupFinished"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -47,6 +42,34 @@
         "command": "vibeteacher.showHint",
         "title": "Show Hint",
         "icon": "$(lightbulb)"
+      },
+      {
+        "command": "vibeteacher.startWalkthrough",
+        "title": "VibeTeacher: Start Study Walkthrough"
+      },
+      {
+        "command": "vibeteacher.nextFragment",
+        "title": "VibeTeacher: Next Fragment"
+      },
+      {
+        "command": "vibeteacher.previousFragment",
+        "title": "VibeTeacher: Previous Fragment"
+      },
+      {
+        "command": "vibeteacher.finishWalkthrough",
+        "title": "VibeTeacher: Finish Walkthrough"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "vibeteacher.nextFragment",
+        "key": "ctrl+shift+n",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "vibeteacher.previousFragment",
+        "key": "ctrl+shift+p",
+        "when": "editorTextFocus"
       }
     ],
     "configuration": {

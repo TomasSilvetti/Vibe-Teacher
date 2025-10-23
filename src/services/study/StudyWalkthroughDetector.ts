@@ -18,6 +18,8 @@ export class StudyWalkthroughDetector {
     private readonly MIN_FRAGMENT_LINES = 3;
     private readonly EXCLUDED_EXTENSIONS = ['.md', '.txt', '.json', '.env', '.gitignore', '.yml', '.yaml', '.lock', '.log'];
     private readonly LINE_DELTA_THRESHOLD = 5; // Líneas máximas de diferencia para agrupar
+    private readonly MAX_OVERLAP_PERCENTAGE = 30; // Máximo porcentaje de superposición permitida antes de fusionar
+    private readonly MAX_SIMILARITY_PERCENTAGE = 70; // Máximo porcentaje de similitud permitida
 
     constructor(private context: vscode.ExtensionContext) {
         this.initialize();
@@ -193,10 +195,31 @@ export class StudyWalkthroughDetector {
      * Agrega un fragmento, aplicando agrupación inteligente
      */
     private addFragment(newFragment: CodeFragment): void {
-        // Buscar fragmento existente para agrupar
-        const existingIndex = this.detectedFragments.findIndex(
-            (frag) => this.shouldGroupFragments(frag, newFragment)
-        );
+        // Buscar fragmento existente para agrupar o validar similitud
+        let existingIndex = -1;
+        let highestSimilarity = 0;
+
+        for (let i = 0; i < this.detectedFragments.length; i++) {
+            const frag = this.detectedFragments[i];
+            
+            // Verificar si deben agruparse
+            if (this.shouldGroupFragments(frag, newFragment)) {
+                existingIndex = i;
+                break;
+            }
+            
+            // Validar similitud de contenido
+            const similarity = this.calculateContentSimilarity(frag, newFragment);
+            if (similarity > highestSimilarity) {
+                highestSimilarity = similarity;
+            }
+        }
+
+        // Si la similitud es demasiado alta, descartar el nuevo fragmento
+        if (highestSimilarity > this.MAX_SIMILARITY_PERCENTAGE) {
+            console.log(`[StudyWalkthroughDetector] ⚠️ Fragmento rechazado: similitud muy alta (${highestSimilarity.toFixed(0)}%) con fragmento existente`);
+            return;
+        }
 
         if (existingIndex >= 0) {
             // Agrupar: expandir el fragmento existente
@@ -217,6 +240,72 @@ export class StudyWalkthroughDetector {
     }
 
     /**
+     * Detecta si dos fragmentos tienen superposición de líneas
+     * Retorna el porcentaje de superposición (0-100)
+     */
+    private hasLineOverlap(frag1: CodeFragment, frag2: CodeFragment): number {
+        // Si no son del mismo archivo, no hay superposición
+        if (frag1.filePath !== frag2.filePath) {
+            return 0;
+        }
+
+        // Calcular el rango de superposición
+        const overlapStart = Math.max(frag1.startLine, frag2.startLine);
+        const overlapEnd = Math.min(frag1.endLine, frag2.endLine);
+
+        // Si no hay superposición
+        if (overlapStart > overlapEnd) {
+            return 0;
+        }
+
+        // Calcular porcentaje de superposición basado en el fragmento más pequeño
+        const overlapCount = overlapEnd - overlapStart + 1;
+        const frag1Size = frag1.endLine - frag1.startLine + 1;
+        const frag2Size = frag2.endLine - frag2.startLine + 1;
+        const minSize = Math.min(frag1Size, frag2Size);
+
+        return (overlapCount / minSize) * 100;
+    }
+
+    /**
+     * Calcula la similitud de contenido entre dos fragmentos
+     * Retorna porcentaje de similitud (0-100)
+     */
+    private calculateContentSimilarity(frag1: CodeFragment, frag2: CodeFragment): number {
+        // Tokenizar el contenido (palabras clave y estructura)
+        const tokens1 = this.tokenizeCode(frag1.content);
+        const tokens2 = this.tokenizeCode(frag2.content);
+
+        if (tokens1.length === 0 || tokens2.length === 0) {
+            return 0;
+        }
+
+        // Calcular tokens coincidentes
+        const set1 = new Set(tokens1);
+        const set2 = new Set(tokens2);
+        
+        const intersection = [...set1].filter(token => set2.has(token)).length;
+        const union = new Set([...tokens1, ...tokens2]).size;
+
+        // Jaccard similarity: |intersection| / |union|
+        return (intersection / union) * 100;
+    }
+
+    /**
+     * Tokeniza código en palabras clave y símbolos importantes
+     */
+    private tokenizeCode(code: string): string[] {
+        // Remover comentarios y normalizar espacios
+        const withoutComments = code.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+        
+        // Extraer palabras clave y símbolos importantes
+        const tokens = withoutComments
+            .match(/\b[a-zA-Z_][a-zA-Z0-9_]*\b|[(){}\[\];:,=]/g) || [];
+        
+        return tokens;
+    }
+
+    /**
      * Determina si dos fragmentos deben agruparse
      * Criterio: mismo archivo y líneas cercanas (delta < threshold)
      */
@@ -226,7 +315,16 @@ export class StudyWalkthroughDetector {
             return false;
         }
 
-        // Líneas cercanas
+        // Verificar superposición de líneas
+        const overlapPercentage = this.hasLineOverlap(frag1, frag2);
+        
+        // Si hay superposición mayor a MAX_OVERLAP_PERCENTAGE, fusionar
+        if (overlapPercentage > this.MAX_OVERLAP_PERCENTAGE) {
+            console.log(`[StudyWalkthroughDetector] ⚠️ Superposición detectada (${overlapPercentage.toFixed(0)}%). Se fusionarán fragmentos.`);
+            return true;
+        }
+
+        // Líneas cercanas (solo agrupar si no hay superposición significativa)
         const delta = Math.min(
             Math.abs(frag1.startLine - frag2.endLine),
             Math.abs(frag2.startLine - frag1.endLine)
@@ -281,7 +379,8 @@ export class StudyWalkthroughDetector {
         return text.includes('VibeTeacher:') || 
                text.includes('>>> Respuesta:') || 
                text.includes('<<<') ||
-               text.includes('(Las líneas');
+               text.includes('(Las líneas') ||
+               text.includes('📚 VibeTeacher');
     }
 
     /**

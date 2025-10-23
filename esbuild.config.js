@@ -1,6 +1,7 @@
 const esbuild = require('esbuild');
 
 const isWatchMode = process.argv.includes('--watch');
+const isProduction = process.env.NODE_ENV === 'production';
 
 const buildOptions = {
   entryPoints: ['src/extension.ts'],
@@ -11,7 +12,8 @@ const buildOptions = {
   platform: 'node',
   target: 'node18',
   sourcemap: true,
-  minify: false,
+  minify: isProduction, // Minificar solo en producción
+  treeShaking: true, // Eliminar código no usado
   logLevel: 'info',
 };
 

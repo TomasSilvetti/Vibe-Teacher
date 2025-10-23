@@ -218,7 +218,7 @@ Responde en formato JSON con esta estructura:
     }
 
     /**
-     * Simple fallback validation when API fails
+     * Fallback validation when API fails
      */
     private fallbackValidation(userAnswer: string): {
         isCorrect: boolean;
@@ -237,6 +237,102 @@ Responde en formato JSON con esta estructura:
                 : 'Por favor, proporciona una respuesta más detallada.',
             explanation: 'La validación con IA no está disponible en este momento. Revisa la documentación del código para verificar tu respuesta.'
         };
+    }
+
+    /**
+     * Generate an explanation for Study Walkthrough mode
+     * Returns the explanation and the most relevant lines to highlight
+     */
+    public async generateExplanation(
+        code: string,
+        language: string,
+        startLine: number = 0,
+        endLine: number = 0,
+        excludeLines: number[] = []
+    ): Promise<{ explanation: string; relevantLines: number[] }> {
+        if (!this.hasApiKey()) {
+            throw new Error('Claude API key not configured. Please set it in settings.');
+        }
+
+        const excludeLinesList = excludeLines.length > 0 
+            ? `\n\nIMPORTANTE: Evita explicar las siguientes líneas (ya fueron explicadas en pasos anteriores): ${excludeLines.join(', ')}`
+            : '';
+
+        // Crear código con números de línea absolutos (del documento)
+        const codeWithLineNumbers = code.split('\n').map((line, i) => `${startLine + i}: ${line}`).join('\n');
+
+        const prompt = `Eres un profesor de programación experto. Analiza el siguiente código en ${language} e identifica la porción más importante y relevante.
+
+Tu tarea:
+1. Identificar 3-7 líneas ESPECÍFICAS (usando los números de línea mostrados) que sean las más importantes y conceptualmente coherentes
+2. Generar una explicación educativa y concisa (máximo 5-7 líneas) de QUÉ hace esa porción y POR QUÉ es importante${excludeLinesList}
+
+La explicación debe:
+- Estar en español
+- Ser clara y educativa
+- Explicar tanto QUÉ hace como POR QUÉ es importante
+- Mencionar conceptos clave
+- No incluir código, solo explicación
+
+Código con números de línea (números absolutos del documento):
+\`\`\`${language}
+${codeWithLineNumbers}
+\`\`\`
+
+Responde en formato JSON con esta estructura:
+{
+  "explanation": "Tu explicación aquí",
+  "relevantLines": [15, 16, 17, 20]
+}
+
+Donde "relevantLines" son los NÚMEROS DE LÍNEA ABSOLUTOS del documento (como se muestran arriba) que son MÁS IMPORTANTES y RELEVANTES para la explicación.`;
+
+        try {
+            const response = await this.axiosInstance.post(
+                '/messages',
+                {
+                    model: 'claude-3-5-sonnet-20241022',
+                    max_tokens: 400,
+                    messages: [
+                        {
+                            role: 'user',
+                            content: prompt
+                        }
+                    ]
+                },
+                {
+                    headers: {
+                        'x-api-key': this.apiKey
+                    }
+                }
+            );
+
+            const content = response.data.content[0].text;
+            
+            // Extract JSON from response (handle markdown code blocks)
+            const jsonMatch = content.match(/\{[\s\S]*\}/);
+            if (!jsonMatch) {
+                throw new Error('Invalid response format from Claude');
+            }
+
+            const result = JSON.parse(jsonMatch[0]);
+            
+            // Validate response
+            if (!result.explanation || !Array.isArray(result.relevantLines)) {
+                throw new Error('Invalid response structure from Claude');
+            }
+
+            return {
+                explanation: result.explanation.trim(),
+                relevantLines: result.relevantLines
+            };
+        } catch (error: any) {
+            console.error('Error generating explanation:', error);
+            if (error.response?.status === 401) {
+                throw new Error('Invalid Claude API key. Please check your settings.');
+            }
+            throw new Error('Failed to generate explanation. Please try again.');
+        }
     }
 }
 

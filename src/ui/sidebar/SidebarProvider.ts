@@ -13,9 +13,11 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     private currentChallenge?: ActiveChallenge;
     private progressStorage: ProgressStorage;
     private studyWalkthroughDetector?: any; // Will be StudyWalkthroughDetector
+    private studyWalkthroughManager?: any; // Will be StudyWalkthroughManager
     private isStudyWalkthroughEnabled: boolean = false;
     private studyFragmentCount: number = 0;
     private _isReviewModeEnabled: boolean = false;
+    private walkthroughProgress?: { current: number; total: number; isFirst: boolean; isLast: boolean };
 
     constructor(
         private readonly context: vscode.ExtensionContext,
@@ -59,6 +61,15 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                     break;
                 case 'startWalkthrough':
                     await this.handleStartWalkthrough();
+                    break;
+                case 'nextFragment':
+                    await this.handleNextFragment();
+                    break;
+                case 'previousFragment':
+                    await this.handlePreviousFragment();
+                    break;
+                case 'finishWalkthrough':
+                    await this.handleFinishWalkthrough();
                     break;
                 case 'toggleReviewMode':
                     await this.handleToggleReviewMode();
@@ -178,16 +189,55 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         }
     }
 
+    /**
+     * Asigna el manager de Study Walkthrough
+     */
+    public setStudyWalkthroughManager(manager: any): void {
+        this.studyWalkthroughManager = manager;
+        
+        // Escuchar cambios de estado del walkthrough
+        if (manager && manager.onWalkthroughStateChanged) {
+            manager.onWalkthroughStateChanged((state: any) => {
+                this.walkthroughProgress = {
+                    current: state.currentIndex + 1,
+                    total: state.totalFragments,
+                    isFirst: state.currentIndex === 0,
+                    isLast: state.currentIndex === state.totalFragments - 1
+                };
+                this.sendStateUpdate();
+            });
+        }
+    }
+
+    private async handleNextFragment(): Promise<void> {
+        if (this.studyWalkthroughManager) {
+            await vscode.commands.executeCommand('vibeteacher.nextFragment');
+        }
+    }
+
+    private async handlePreviousFragment(): Promise<void> {
+        if (this.studyWalkthroughManager) {
+            await vscode.commands.executeCommand('vibeteacher.previousFragment');
+        }
+    }
+
+    private async handleFinishWalkthrough(): Promise<void> {
+        if (this.studyWalkthroughManager) {
+            await vscode.commands.executeCommand('vibeteacher.finishWalkthrough');
+        }
+    }
+
+    /**
+     * Actualiza la UI del walkthrough en el sidebar
+     */
+    public async updateWalkthroughUI(): Promise<void> {
+        await this.sendStateUpdate();
+    }
+
     private async sendStateUpdate(): Promise<void> {
         if (this._view) {
             const stateManager = StateManager.getInstance();
             const config = vscode.workspace.getConfiguration('vibeteacher');
-            
-            // Get statistics
-            const todayStats = await this.progressStorage.getTodayStats();
-            const recentAnswers = await this.progressStorage.getRecentAnswers(5);
-            const accuracy = await this.progressStorage.getTodayAccuracy();
-            const streak = await this.progressStorage.getCurrentStreak();
             
             this._view.webview.postMessage({
                 type: 'stateUpdate',
@@ -199,20 +249,13 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                 } : null,
                 studyWalkthrough: {
                     isEnabled: this.isStudyWalkthroughEnabled,
-                    fragmentCount: this.studyFragmentCount
+                    fragmentCount: this.studyFragmentCount,
+                    isWalkthroughActive: this.studyWalkthroughManager?.isWalkthroughActive?.() ?? false,
+                    progress: this.walkthroughProgress,
+                    currentFile: this.studyWalkthroughManager?.getCurrentFragment?.()?.filePath
                 },
                 reviewMode: {
                     isEnabled: this._isReviewModeEnabled
-                },
-                stats: {
-                    todayPauses: todayStats.pausesCompleted,
-                    todayAccuracy: accuracy,
-                    streak: streak,
-                    recentAnswers: recentAnswers.map(a => ({
-                        question: a.question.substring(0, 50) + '...',
-                        isCorrect: a.isCorrect,
-                        timestamp: a.timestamp
-                    }))
                 },
                 config: {
                     difficulty: config.get('difficulty', 'medium'),
@@ -726,12 +769,35 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                 <div class="walkthrough-slider"></div>
             </button>
         </div>
-        <div class="walkthrough-counter" id="walkthroughCounter">
-            0 fragmentos detectados
+        
+        <div id="walkthroughDetectingUI">
+            <div class="walkthrough-counter" id="walkthroughCounter">
+                0 fragmentos detectados
+            </div>
+            <button class="walkthrough-button" id="startWalkthroughButton" disabled>
+                ▶ Iniciar estudio
+            </button>
         </div>
-        <button class="walkthrough-button" id="startWalkthroughButton" disabled>
-            ▶ Iniciar estudio
-        </button>
+
+        <div id="walkthroughActiveUI" style="display: none;">
+            <div class="walkthrough-counter" id="walkthroughProgress">
+                Paso 0 de 0
+            </div>
+            <div class="toggle-description" id="walkthroughFileInfo" style="margin-bottom: 12px;">
+                Archivo actual
+            </div>
+            <div style="display: flex; gap: 8px; margin-bottom: 8px;">
+                <button class="walkthrough-button" id="previousFragmentButton" style="flex: 1;">
+                    ← Anterior
+                </button>
+                <button class="walkthrough-button" id="nextFragmentButton" style="flex: 1;">
+                    Siguiente →
+                </button>
+            </div>
+            <button class="walkthrough-button" id="finishWalkthroughButton" style="background: linear-gradient(135deg, #ef4444 0%, #f87171 100%);">
+                ⏹ Finalizar estudio
+            </button>
+        </div>
     </div>
 
     <div class="review-container" id="reviewContainer" style="display: none;">
@@ -746,28 +812,6 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         </div>
     </div>
 
-    <div class="stats-section">
-        <div class="section-title">Estadísticas de hoy</div>
-        <div class="stats-grid">
-            <div class="stat-card">
-                <div class="stat-value" id="todayPauses">0</div>
-                <div class="stat-label">Pausas</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-value" id="todayAccuracy">-</div>
-                <div class="stat-label">Precisión</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-value" id="currentStreak">0</div>
-                <div class="stat-label">Racha</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-value">🎓</div>
-                <div class="stat-label">Nivel</div>
-            </div>
-        </div>
-    </div>
-
     <div class="stats-section" id="challengeSection" style="display: none;">
         <div class="section-title">Pregunta Activa</div>
         <div class="challenge-card">
@@ -777,15 +821,6 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             <button class="validate-button" id="validateButton">
                 ✓ Validar Respuesta
             </button>
-        </div>
-    </div>
-
-    <div class="stats-section">
-        <div class="section-title">Actividad reciente</div>
-        <div id="recentActivity">
-            <div class="placeholder-message" id="activityPlaceholder">
-                No hay actividad reciente. Activa VibeTeacher y comienza a codificar con asistencia de IA para ver tus pausas educativas aquí.
-            </div>
         </div>
     </div>
 
@@ -821,10 +856,6 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         const challengeSection = document.getElementById('challengeSection');
         const challengeQuestion = document.getElementById('challengeQuestion');
         const validateButton = document.getElementById('validateButton');
-        const todayPauses = document.getElementById('todayPauses');
-        const todayAccuracy = document.getElementById('todayAccuracy');
-        const currentStreak = document.getElementById('currentStreak');
-        const recentActivity = document.getElementById('recentActivity');
         const difficultySelect = document.getElementById('difficultySelect');
         const frequencySelect = document.getElementById('frequencySelect');
         
@@ -833,6 +864,13 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         const walkthroughToggle = document.getElementById('walkthroughToggle');
         const walkthroughCounter = document.getElementById('walkthroughCounter');
         const startWalkthroughButton = document.getElementById('startWalkthroughButton');
+        const walkthroughDetectingUI = document.getElementById('walkthroughDetectingUI');
+        const walkthroughActiveUI = document.getElementById('walkthroughActiveUI');
+        const walkthroughProgress = document.getElementById('walkthroughProgress');
+        const walkthroughFileInfo = document.getElementById('walkthroughFileInfo');
+        const previousFragmentButton = document.getElementById('previousFragmentButton');
+        const nextFragmentButton = document.getElementById('nextFragmentButton');
+        const finishWalkthroughButton = document.getElementById('finishWalkthroughButton');
 
         // Review Mode elements
         const reviewContainer = document.getElementById('reviewContainer');
@@ -880,6 +918,21 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             vscode.postMessage({ type: 'startWalkthrough' });
         });
 
+        // Handle Previous Fragment button
+        previousFragmentButton.addEventListener('click', () => {
+            vscode.postMessage({ type: 'previousFragment' });
+        });
+
+        // Handle Next Fragment button
+        nextFragmentButton.addEventListener('click', () => {
+            vscode.postMessage({ type: 'nextFragment' });
+        });
+
+        // Handle Finish Walkthrough button
+        finishWalkthroughButton.addEventListener('click', () => {
+            vscode.postMessage({ type: 'finishWalkthrough' });
+        });
+
         // Handle Review Mode toggle
         reviewToggle.addEventListener('click', () => {
             vscode.postMessage({ type: 'toggleReviewMode' });
@@ -895,7 +948,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         });
 
         function updateUI(data) {
-            const { isActive, hasActiveChallenge, challenge, stats, config, studyWalkthrough, reviewMode } = data;
+            const { isActive, hasActiveChallenge, challenge, config, studyWalkthrough, reviewMode } = data;
 
             // Update activation state
             if (isActive) {
@@ -930,12 +983,36 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                     reviewToggle.disabled = isActive ? false : true; // Enable review mode only if extension is active
                 }
                 
-                const count = studyWalkthrough.fragmentCount;
-                walkthroughCounter.textContent = count === 1 
-                    ? '1 fragmento detectado' 
-                    : count + ' fragmentos detectados';
-                
-                startWalkthroughButton.disabled = count === 0;
+                // Show/hide UI based on walkthrough active state
+                if (studyWalkthrough.isWalkthroughActive && studyWalkthrough.progress) {
+                    walkthroughDetectingUI.style.display = 'none';
+                    walkthroughActiveUI.style.display = 'flex';
+                    walkthroughActiveUI.style.flexDirection = 'column';
+
+                    // Update progress
+                    const progress = studyWalkthrough.progress;
+                    walkthroughProgress.textContent = "Paso " + progress.current + " de " + progress.total;
+
+                    // Update file info - extract filename from path
+                    const filePath = studyWalkthrough.currentFile || '';
+                    const fileName = filePath.split(/[\\\/]/).pop() || 'Archivo desconocido';
+                    walkthroughFileInfo.textContent = "📄 " + fileName;
+
+                    // Enable/disable navigation buttons
+                    previousFragmentButton.disabled = progress.isFirst;
+                    nextFragmentButton.disabled = progress.isLast;
+                } else {
+                    walkthroughDetectingUI.style.display = 'flex';
+                    walkthroughDetectingUI.style.flexDirection = 'column';
+                    walkthroughActiveUI.style.display = 'none';
+
+                    const count = studyWalkthrough.fragmentCount;
+                    walkthroughCounter.textContent = count === 1 
+                        ? '1 fragmento detectado' 
+                        : count + ' fragmentos detectados';
+                    
+                    startWalkthroughButton.disabled = count === 0;
+                }
             }
 
             // Update Review Mode state
@@ -957,32 +1034,6 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                 challengeSection.style.display = 'none';
             }
 
-            // Update statistics
-            if (stats) {
-                todayPauses.textContent = stats.todayPauses;
-                todayAccuracy.textContent = stats.todayAccuracy > 0 ? stats.todayAccuracy + '%' : '-';
-                currentStreak.textContent = stats.streak + (stats.streak === 1 ? ' día' : ' días');
-
-                // Update recent activity
-                if (stats.recentAnswers && stats.recentAnswers.length > 0) {
-                    let html = '';
-                    stats.recentAnswers.forEach(answer => {
-                        const className = answer.isCorrect ? 'correct' : 'incorrect';
-                        const icon = answer.isCorrect ? '✓' : '✗';
-                        const timeAgo = formatTimeAgo(new Date(answer.timestamp));
-                        html += \`
-                            <div class="recent-item \${className}">
-                                <div class="recent-item-question">\${icon} \${answer.question}</div>
-                                <div class="recent-item-time">\${timeAgo}</div>
-                            </div>
-                        \`;
-                    });
-                    recentActivity.innerHTML = html;
-                } else {
-                    recentActivity.innerHTML = '<div class="placeholder-message">No hay actividad reciente.</div>';
-                }
-            }
-
             // Update config
             if (config) {
                 difficultySelect.value = config.difficulty;
@@ -994,11 +1045,11 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             const seconds = Math.floor((new Date() - date) / 1000);
             if (seconds < 60) return 'Hace un momento';
             const minutes = Math.floor(seconds / 60);
-            if (minutes < 60) return \`Hace \${minutes} min\`;
+            if (minutes < 60) return 'Hace ' + minutes + ' min';
             const hours = Math.floor(minutes / 60);
-            if (hours < 24) return \`Hace \${hours}h\`;
+            if (hours < 24) return 'Hace ' + hours + 'h';
             const days = Math.floor(hours / 24);
-            return \`Hace \${days}d\`;
+            return 'Hace ' + days + 'd';
         }
     </script>
 </body>

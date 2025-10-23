@@ -6,6 +6,9 @@ import { AICodeDetector } from './services/analyzer/AICodeDetector';
 import { AnnotationChallenge } from './services/quiz/AnnotationChallenge';
 import { ExtensionStatus } from './core/types/ExtensionState';
 import { StudyWalkthroughDetector } from './services/study/StudyWalkthroughDetector';
+import { StudyWalkthroughManager } from './services/study/StudyWalkthroughManager';
+import { DecorationManager } from './ui/decorations/DecorationManager';
+import { ClaudeService } from './services/llm/ClaudeService';
 
 export function activate(context: vscode.ExtensionContext) {
     console.log('VibeTeacher extension is now active!');
@@ -25,6 +28,17 @@ export function activate(context: vscode.ExtensionContext) {
     // Initialize Study Walkthrough detector
     const studyWalkthroughDetector = new StudyWalkthroughDetector(context);
     context.subscriptions.push(studyWalkthroughDetector);
+
+    // Initialize decoration manager
+    const decorationManager = new DecorationManager();
+    context.subscriptions.push(decorationManager);
+
+    // Initialize Claude Service
+    const claudeService = new ClaudeService();
+
+    // Initialize Study Walkthrough manager
+    const walkthroughManager = new StudyWalkthroughManager(context, decorationManager, stateManager, claudeService, studyWalkthroughDetector);
+    context.subscriptions.push(walkthroughManager);
 
     // Initialize annotation challenge
     const annotationChallenge = new AnnotationChallenge(context);
@@ -56,6 +70,8 @@ export function activate(context: vscode.ExtensionContext) {
 
     // Assign Study Walkthrough detector to sidebar
     sidebarProvider.setStudyWalkthroughDetector(studyWalkthroughDetector);
+    // Assign Study Walkthrough manager to sidebar
+    sidebarProvider.setStudyWalkthroughManager(walkthroughManager);
 
     // Register toggle command
     const toggleCommand = vscode.commands.registerCommand(
@@ -107,7 +123,7 @@ export function activate(context: vscode.ExtensionContext) {
     );
     context.subscriptions.push(diagnosticCommand);
 
-    // Feature: Register start walkthrough command
+    // Register start walkthrough command
     const startWalkthroughCommand = vscode.commands.registerCommand(
         'vibeteacher.startWalkthrough',
         async () => {
@@ -118,15 +134,53 @@ export function activate(context: vscode.ExtensionContext) {
                 return;
             }
 
-            vscode.window.showInformationMessage(
-                `Iniciando Study Walkthrough con ${fragments.length} ${fragments.length === 1 ? 'fragmento' : 'fragmentos'}`
-            );
-            
-            // TODO: Implementar la interfaz de walkthrough en futuras fases
-            console.log('[Extension] Study Walkthrough iniciado con fragmentos:', fragments);
+            await walkthroughManager.startWalkthrough(fragments);
+            await sidebarProvider.updateWalkthroughUI();
         }
     );
     context.subscriptions.push(startWalkthroughCommand);
+
+    // Register next fragment command (Ctrl+Shift+N)
+    const nextFragmentCommand = vscode.commands.registerCommand(
+        'vibeteacher.nextFragment',
+        async () => {
+            if (walkthroughManager.isWalkthroughActive()) {
+                await walkthroughManager.navigateNext();
+                await sidebarProvider.updateWalkthroughUI();
+            }
+        }
+    );
+    context.subscriptions.push(nextFragmentCommand);
+
+    // Register previous fragment command (Ctrl+Shift+P)
+    const previousFragmentCommand = vscode.commands.registerCommand(
+        'vibeteacher.previousFragment',
+        async () => {
+            if (walkthroughManager.isWalkthroughActive()) {
+                await walkthroughManager.navigatePrevious();
+                await sidebarProvider.updateWalkthroughUI();
+            }
+        }
+    );
+    context.subscriptions.push(previousFragmentCommand);
+
+    // Register finish walkthrough command
+    const finishWalkthroughCommand = vscode.commands.registerCommand(
+        'vibeteacher.finishWalkthrough',
+        async () => {
+            if (walkthroughManager.isWalkthroughActive()) {
+                await walkthroughManager.finishWalkthrough();
+                await sidebarProvider.updateWalkthroughUI();
+            }
+        }
+    );
+    context.subscriptions.push(finishWalkthroughCommand);
+
+    // Listen to walkthrough state changes
+    walkthroughManager.onWalkthroughStateChanged(async (state) => {
+        console.log('[Extension] Walkthrough state changed:', state);
+        await sidebarProvider.updateWalkthroughUI();
+    });
 
     // Feature 5: Register debug command to check if extension is detecting changes
     const debugCommand = vscode.commands.registerCommand(
