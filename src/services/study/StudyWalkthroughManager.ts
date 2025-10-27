@@ -1,15 +1,15 @@
 import * as vscode from 'vscode';
-import { CodeFragment, StudyWalkthroughState } from '../../types/StudyWalkthrough';
+import { CodeFragment, StudyWalkthroughState, CodePortion, PortionExplanationMode, PortionWithFragment, WalkthroughStep } from '../../types/StudyWalkthrough';
 import { DecorationManager } from '../../ui/decorations/DecorationManager';
 import { StateManager } from '../../core/config/StateManager';
 import { ClaudeService } from '../llm/ClaudeService';
 import { StudyWalkthroughDetector } from './StudyWalkthroughDetector';
 
 /**
- * Manages Study Walkthrough sessions and fragment navigation
+ * Manages Study Walkthrough sessions and portion navigation
  */
 export class StudyWalkthroughManager {
-    private fragments: CodeFragment[] = [];
+    private steps: WalkthroughStep[] = [];
     private currentIndex: number = -1;
     private isActive: boolean = false;
     private decorationManager: DecorationManager;
@@ -18,11 +18,13 @@ export class StudyWalkthroughManager {
     private studyWalkthroughDetector: StudyWalkthroughDetector;
     private insertedCommentRanges: Map<string, { startLine: number; endLine: number }> = new Map();
     private explainedLines: Map<string, Set<number>> = new Map();
+    private batchGenerationInProgress: boolean = false;
+    private batchExplanationCache: Map<string, { explanation: string; relevantLines: number[] }> = new Map();
 
     private _onWalkthroughStateChanged = new vscode.EventEmitter<{
         isActive: boolean;
         currentIndex: number;
-        totalFragments: number;
+        totalSteps: number;
         currentFile?: string;
         currentLines?: { start: number; end: number };
     }>();
@@ -43,7 +45,7 @@ export class StudyWalkthroughManager {
     }
 
     /**
-     * Inicia una sesión de Study Walkthrough
+     * Inicia una sesión de Study Walkthrough basada en porciones
      */
     public async startWalkthrough(fragments: CodeFragment[]): Promise<void> {
         if (fragments.length === 0) {
@@ -51,55 +53,141 @@ export class StudyWalkthroughManager {
             return;
         }
 
-        this.fragments = [...fragments];
+        this.steps = [];
         this.currentIndex = 0;
         this.isActive = true;
+        this.batchGenerationInProgress = false;
+        this.batchExplanationCache.clear();
         this.insertedCommentRanges.clear();
         this.explainedLines.clear();
 
-        // Desactivar el detector durante el walkthrough para evitar detecciones espurias
+        // Desactivar el detector durante el walkthrough
         this.studyWalkthroughDetector.disableDetection();
 
-        console.log(`[StudyWalkthroughManager] ▶ Walkthrough iniciado con ${this.fragments.length} fragmentos`);
+        // Obtener configuración de modo de porciones
+        const config = vscode.workspace.getConfiguration('vibeteacher');
+        const portionModeStr = config.get<string>('studyPortionMode', 'all');
+        const portionMode = portionModeStr as PortionExplanationMode;
 
-        // Mostrar primer fragmento
-        await this.displayCurrentFragment();
-        this.emitStateChange();
+        try {
+            // Seleccionar porciones según el modo y aplanarlas en pasos
+            await this.selectAndFlattenPortions(fragments, portionMode);
+
+            if (this.steps.length === 0) {
+                vscode.window.showWarningMessage('No hay porciones para estudiar');
+                await this.finishWalkthrough();
+                return;
+            }
+
+            console.log(`[StudyWalkthroughManager] ▶ Walkthrough iniciado con ${this.steps.length} pasos (porciones)`);
+
+            // Mostrar primer paso
+            await this.displayCurrentStep();
+            this.emitStateChange();
+
+            // Iniciar generación batch en background para las porciones restantes
+            if (this.steps.length > 1 && this.claudeService.hasApiKey()) {
+                this.generateRemainingExplanations();
+            }
+        } catch (error) {
+            console.error('[StudyWalkthroughManager] Error starting walkthrough:', error);
+            vscode.window.showErrorMessage('Error iniciando el estudio');
+            await this.finishWalkthrough();
+        }
     }
 
     /**
-     * Navega al siguiente fragmento
+     * Selecciona porciones según el modo y las aplana en una lista de pasos
+     */
+    private async selectAndFlattenPortions(fragments: CodeFragment[], mode: PortionExplanationMode): Promise<void> {
+        const allSteps: WalkthroughStep[] = [];
+
+        for (const fragment of fragments) {
+            if (!fragment.portions || fragment.portions.length === 0) {
+                console.log(`[StudyWalkthroughManager] ⚠️ Fragmento sin porciones: ${fragment.id}`);
+                continue;
+            }
+
+            // Seleccionar porciones según el modo
+            let selectedPortions: CodePortion[] = [];
+
+            if (mode === PortionExplanationMode.ALL) {
+                selectedPortions = fragment.portions;
+            } else if (mode === PortionExplanationMode.HALF) {
+                // Seleccionar el 50% de las porciones (redondeado hacia arriba)
+                const count = Math.ceil(fragment.portions.length * 0.5);
+                selectedPortions = fragment.portions.slice(0, count);
+            } else if (mode === PortionExplanationMode.SINGLE) {
+                // Seleccionar solo la primera porción del fragmento
+                selectedPortions = [fragment.portions[0]];
+            }
+
+            // Agregar porciones seleccionadas a la lista de pasos
+            for (const portion of selectedPortions) {
+                allSteps.push({
+                    portion,
+                    parentFragment: fragment,
+                    stepIndex: allSteps.length,
+                    totalSteps: 0 // Se actualiza al final
+                });
+            }
+        }
+
+        // Actualizar índices totales
+        for (let i = 0; i < allSteps.length; i++) {
+            allSteps[i].stepIndex = i;
+            allSteps[i].totalSteps = allSteps.length;
+        }
+
+        this.steps = allSteps;
+        console.log(`[StudyWalkthroughManager] 📋 ${this.steps.length} porciones seleccionadas en modo '${mode}'`);
+    }
+
+    /**
+     * Selecciona aleatoriamente el 50% de las porciones
+     */
+    private selectRandomPortions(portions: CodePortion[]): CodePortion[] {
+        const count = Math.ceil(portions.length / 2);
+        // Shuffle
+        const shuffled = [...portions].sort(() => Math.random() - 0.5);
+        // Take first 'count' items and sort by original order
+        const selected = shuffled.slice(0, count);
+        return selected.sort((a, b) => portions.indexOf(a) - portions.indexOf(b));
+    }
+
+    /**
+     * Navega al siguiente paso (porción)
      */
     public async navigateNext(): Promise<void> {
-        if (!this.isActive || this.currentIndex >= this.fragments.length - 1) {
+        if (!this.isActive || this.currentIndex >= this.steps.length - 1) {
             return;
         }
 
-        // Limpiar comentario y decoraciones del fragmento actual
-        await this.cleanupCurrentFragment();
+        // Limpiar comentario y decoraciones del paso actual
+        await this.cleanupCurrentStep();
 
         this.currentIndex++;
-        console.log(`[StudyWalkthroughManager] ➡️ Navegando al fragmento ${this.currentIndex + 1} de ${this.fragments.length}`);
+        console.log(`[StudyWalkthroughManager] ➡️ Navegando al paso ${this.currentIndex + 1} de ${this.steps.length}`);
 
-        await this.displayCurrentFragment();
+        await this.displayCurrentStep();
         this.emitStateChange();
     }
 
     /**
-     * Navega al fragmento anterior
+     * Navega al paso anterior (porción)
      */
     public async navigatePrevious(): Promise<void> {
         if (!this.isActive || this.currentIndex <= 0) {
             return;
         }
 
-        // Limpiar comentario y decoraciones del fragmento actual
-        await this.cleanupCurrentFragment();
+        // Limpiar comentario y decoraciones del paso actual
+        await this.cleanupCurrentStep();
 
         this.currentIndex--;
-        console.log(`[StudyWalkthroughManager] ⬅️ Navegando al fragmento ${this.currentIndex + 1} de ${this.fragments.length}`);
+        console.log(`[StudyWalkthroughManager] ⬅️ Navegando al paso ${this.currentIndex + 1} de ${this.steps.length}`);
 
-        await this.displayCurrentFragment();
+        await this.displayCurrentStep();
         this.emitStateChange();
     }
 
@@ -122,18 +210,20 @@ export class StudyWalkthroughManager {
         }
 
         // Limpiar todos los comentarios y decoraciones
-        await this.cleanupAllFragments();
+        await this.cleanupAllSteps();
 
-        this.fragments = [];
+        this.steps = [];
         this.currentIndex = -1;
         this.isActive = false;
+        this.batchGenerationInProgress = false;
+        this.batchExplanationCache.clear();
         this.insertedCommentRanges.clear();
         this.explainedLines.clear();
 
         console.log('[StudyWalkthroughManager] ✅ Walkthrough finalizado');
         this.emitStateChange();
 
-        // Reactivar el detector después de un pequeño delay para evitar que detecte los cambios de limpieza
+        // Reactivar el detector después de un pequeño delay
         setTimeout(() => {
             this.studyWalkthroughDetector.enableDetection();
             console.log('[StudyWalkthroughManager] ✅ Detector reactivado');
@@ -143,18 +233,36 @@ export class StudyWalkthroughManager {
     }
 
     /**
-     * Obtiene el fragmento actual
+     * Obtiene el paso actual
      */
-    public getCurrentFragment(): CodeFragment | undefined {
-        if (this.currentIndex >= 0 && this.currentIndex < this.fragments.length) {
-            return this.fragments[this.currentIndex];
+    public getCurrentStep(): WalkthroughStep | undefined {
+        if (this.currentIndex >= 0 && this.currentIndex < this.steps.length) {
+            return this.steps[this.currentIndex];
         }
         return undefined;
     }
 
     /**
+     * Obtiene el progreso de navegación
+     */
+    public getProgress(): { current: number; total: number; isFirst: boolean; isLast: boolean } {
+        return {
+            current: this.isActive ? this.currentIndex + 1 : 0,
+            total: this.steps.length,
+            isFirst: this.currentIndex === 0,
+            isLast: this.currentIndex === this.steps.length - 1
+        };
+    }
+
+    /**
+     * Verifica si el walkthrough está activo
+     */
+    public isWalkthroughActive(): boolean {
+        return this.isActive;
+    }
+
+    /**
      * Verifica si hay superposición significativa entre las líneas relevantes y las ya explicadas
-     * Retorna true si >50% de las líneas relevantes ya fueron explicadas
      */
     private hasDuplicateExplanation(filePath: string, relevantLines: number[]): boolean {
         if (relevantLines.length === 0) {
@@ -178,7 +286,7 @@ export class StudyWalkthroughManager {
     }
 
     /**
-     * Registra líneas como explicadas para evitar duplicados en la sesión
+     * Registra líneas como explicadas
      */
     private registerExplainedLines(filePath: string, relevantLines: number[]): void {
         if (!this.explainedLines.has(filePath)) {
@@ -192,86 +300,70 @@ export class StudyWalkthroughManager {
     }
 
     /**
-     * Obtiene el progreso de navegación
+     * Muestra el paso actual (porción) con explicación generada por IA
      */
-    public getProgress(): { current: number; total: number; isFirst: boolean; isLast: boolean } {
-        return {
-            current: this.isActive ? this.currentIndex + 1 : 0,
-            total: this.fragments.length,
-            isFirst: this.currentIndex === 0,
-            isLast: this.currentIndex === this.fragments.length - 1
-        };
-    }
-
-    /**
-     * Verifica si el walkthrough está activo
-     */
-    public isWalkthroughActive(): boolean {
-        return this.isActive;
-    }
-
-    /**
-     * Muestra el fragmento actual en el editor con explicación generada por IA
-     */
-    private async displayCurrentFragment(): Promise<void> {
-        const fragment = this.getCurrentFragment();
-        if (!fragment) {
+    private async displayCurrentStep(): Promise<void> {
+        const step = this.getCurrentStep();
+        if (!step) {
             return;
         }
 
         try {
             // Abrir archivo
-            const document = await vscode.workspace.openTextDocument(fragment.filePath);
+            const document = await vscode.workspace.openTextDocument(step.parentFragment.filePath);
             const editor = await vscode.window.showTextDocument(document, {
                 preview: false,
                 preserveFocus: false
             });
 
-            // Generar o usar explicación cacheada
-            let explanation = fragment.explanation;
-            let relevantLines = fragment.relevantLines;
+            // Intentar obtener explicación del cache o generar una nueva
+            let explanation = step.explanation;
+            let relevantLines = step.relevantLines;
 
             if (!explanation && this.claudeService.hasApiKey()) {
                 try {
-                    console.log('[StudyWalkthroughManager] 🤖 Generando explicación con IA...');
+                    console.log('[StudyWalkthroughManager] 🤖 Generando explicación para la porción...');
                     
-                    // Obtener líneas excluidas (ya explicadas en este archivo)
-                    const excludedLines = Array.from(this.explainedLines.get(fragment.filePath) || new Set<number>()) as number[];
+                    // Obtener líneas ya explicadas en este archivo
+                    const excludedLines = Array.from(this.explainedLines.get(step.parentFragment.filePath) || new Set<number>()) as number[];
                     
-                    let result = await this.claudeService.generateExplanation(
-                        fragment.content,
-                        fragment.language,
-                        fragment.startLine,  // Línea inicial absoluta del documento
-                        fragment.endLine,    // Línea final absoluta del documento
-                        excludedLines
+                    // Generar explicación individual para esta porción
+                    const result = await this.claudeService.generateExplanation(
+                        step.parentFragment.content,
+                        step.parentFragment.language,
+                        step.parentFragment.startLine,
+                        step.parentFragment.endLine,
+                        excludedLines,
+                        [step.portion]
                     );
+
                     explanation = result.explanation;
                     relevantLines = result.relevantLines;
                     
-                    // Verificar si hay duplicados
-                    if (this.hasDuplicateExplanation(fragment.filePath, relevantLines)) {
+                    // Verificar duplicados
+                    if (this.hasDuplicateExplanation(step.parentFragment.filePath, relevantLines)) {
                         console.log('[StudyWalkthroughManager] 🔄 Re-generando explicación para evitar duplicados...');
-                        // Re-generar sin incluir estas líneas específicas
                         const allExcludedLines = [...excludedLines, ...relevantLines];
                         
-                        result = await this.claudeService.generateExplanation(
-                            fragment.content,
-                            fragment.language,
-                            fragment.startLine,
-                            fragment.endLine,
-                            allExcludedLines
+                        const retryResult = await this.claudeService.generateExplanation(
+                            step.parentFragment.content,
+                            step.parentFragment.language,
+                            step.parentFragment.startLine,
+                            step.parentFragment.endLine,
+                            allExcludedLines,
+                            [step.portion]
                         );
-                        explanation = result.explanation;
-                        relevantLines = result.relevantLines;
+                        explanation = retryResult.explanation;
+                        relevantLines = retryResult.relevantLines;
                     }
                     
-                    // Cachear en el fragmento
-                    fragment.explanation = explanation;
-                    fragment.relevantLines = relevantLines;
+                    // Cachear en el paso
+                    step.explanation = explanation;
+                    step.relevantLines = relevantLines;
                     
                     // Registrar líneas como explicadas
                     if (relevantLines && relevantLines.length > 0) {
-                        this.registerExplainedLines(fragment.filePath, relevantLines);
+                        this.registerExplainedLines(step.parentFragment.filePath, relevantLines);
                     }
                     
                     console.log('[StudyWalkthroughManager] ✅ Explicación generada');
@@ -280,20 +372,17 @@ export class StudyWalkthroughManager {
                     vscode.window.showWarningMessage('No se pudo generar la explicación con IA');
                 }
             } else if (explanation && relevantLines) {
-                // Si ya hay explicación cacheada, registrar las líneas como explicadas
-                this.registerExplainedLines(fragment.filePath, relevantLines);
+                // Si ya hay explicación cacheada, registrar las líneas
+                this.registerExplainedLines(step.parentFragment.filePath, relevantLines);
             }
 
             // Insertar comentario de explicación si existe
             if (explanation) {
                 const commentRange = await this.insertExplanationComment(document, editor, explanation, relevantLines);
                 
-                // Resaltar solo las líneas relevantes (si existen)
+                // Resaltar solo las líneas relevantes
                 if (relevantLines && relevantLines.length > 0) {
-                    // Calcular el número de líneas de comentario insertadas (incluyendo la línea en blanco)
                     const commentLineCount = commentRange.end.line - commentRange.start.line;
-                    
-                    // Ajustar las líneas relevantes por el offset del comentario insertado
                     const adjustedRelevantLines = relevantLines.map(line => line + commentLineCount);
                     
                     if (adjustedRelevantLines.length > 0) {
@@ -303,23 +392,93 @@ export class StudyWalkthroughManager {
                 }
             }
 
-            // Posicionar el cursor en la primera línea del fragmento
-            const startPosition = new vscode.Position(fragment.startLine, 0);
+            // Posicionar el cursor en la primera línea de la porción
+            const startPosition = new vscode.Position(step.portion.startLine, 0);
             editor.selection = new vscode.Selection(startPosition, startPosition);
             editor.revealRange(
                 new vscode.Range(startPosition, startPosition),
                 vscode.TextEditorRevealType.InCenter
             );
 
-            console.log(`[StudyWalkthroughManager] 📝 Fragmento mostrado: ${fragment.filePath} (líneas ${fragment.startLine + 1}-${fragment.endLine + 1})`);
+            console.log(`[StudyWalkthroughManager] 📝 Paso ${step.stepIndex + 1} mostrado: ${step.parentFragment.filePath} (líneas ${step.portion.startLine + 1}-${step.portion.endLine + 1})`);
         } catch (error) {
-            console.error('[StudyWalkthroughManager] Error mostrando fragmento:', error);
-            vscode.window.showErrorMessage(`No se pudo abrir el archivo: ${fragment.filePath}`);
+            console.error('[StudyWalkthroughManager] Error mostrando paso:', error);
+            vscode.window.showErrorMessage(`No se pudo abrir el archivo: ${step.parentFragment.filePath}`);
         }
     }
 
     /**
-     * Envuelve texto de comentario en múltiples líneas con límite de caracteres
+     * Genera explicaciones para las porciones restantes en background
+     */
+    private async generateRemainingExplanations(): Promise<void> {
+        if (this.batchGenerationInProgress || this.steps.length <= 1) {
+            return;
+        }
+
+        this.batchGenerationInProgress = true;
+
+        try {
+            console.log('[StudyWalkthroughManager] 🔄 Iniciando generación batch de explicaciones para porciones restantes...');
+
+            // Agrupar porciones restantes por fragmento
+            const portionsByFragment = new Map<string, WalkthroughStep[]>();
+
+            for (let i = 1; i < this.steps.length; i++) {
+                const step = this.steps[i];
+                const fragmentId = step.parentFragment.id;
+                
+                if (!portionsByFragment.has(fragmentId)) {
+                    portionsByFragment.set(fragmentId, []);
+                }
+                portionsByFragment.get(fragmentId)!.push(step);
+            }
+
+            // Generar explicaciones por fragmento
+            for (const [fragmentId, stepsForFragment] of portionsByFragment.entries()) {
+                const portions = stepsForFragment.map(s => s.portion);
+                const parentFragment = stepsForFragment[0].parentFragment;
+
+                try {
+                    const excludedLines = Array.from(this.explainedLines.get(parentFragment.filePath) || new Set<number>()) as number[];
+                    
+                    const results = await this.claudeService.generateBatchExplanations(
+                        portions,
+                        parentFragment,
+                        excludedLines,
+                        (completed, total) => {
+                            console.log(`[StudyWalkthroughManager] 📊 Generadas ${completed}/${total} explicaciones del fragmento`);
+                        }
+                    );
+
+                    // Cachear resultados en los pasos
+                    for (const step of stepsForFragment) {
+                        const cached = results.get(step.portion.id);
+                        if (cached) {
+                            step.explanation = cached.explanation;
+                            step.relevantLines = cached.relevantLines;
+                            
+                            if (cached.relevantLines && cached.relevantLines.length > 0) {
+                                this.registerExplainedLines(parentFragment.filePath, cached.relevantLines);
+                            }
+                        }
+                    }
+
+                    console.log(`[StudyWalkthroughManager] ✅ Generadas ${results.size} explicaciones para fragmento ${fragmentId}`);
+                } catch (error) {
+                    console.error('[StudyWalkthroughManager] Error generando batch para fragmento:', error);
+                }
+            }
+
+            console.log('[StudyWalkthroughManager] ✅ Generación batch completada');
+        } catch (error) {
+            console.error('[StudyWalkthroughManager] Error en generación batch:', error);
+        } finally {
+            this.batchGenerationInProgress = false;
+        }
+    }
+
+    /**
+     * Envuelve texto de comentario en múltiples líneas
      */
     private wrapCommentText(text: string, maxLength: number = 80): string[] {
         const lines: string[] = [];
@@ -363,78 +522,62 @@ export class StudyWalkthroughManager {
         relevantLines?: number[]
     ): Promise<vscode.Range> {
         try {
-            const fragment = this.getCurrentFragment();
-            if (!fragment) {
-                return new vscode.Range(0, 0, 0, 0); // Invalid range
+            const step = this.getCurrentStep();
+            if (!step) {
+                return new vscode.Range(0, 0, 0, 0);
             }
 
-            // Dividir y envolver la explicación en múltiples líneas
             const wrappedLines = this.wrapCommentText(explanation, 80);
             const commentLines = wrappedLines.map((line, index) => 
                 index === 0 ? `// 📚 VibeTeacher: ${line}` : `// ${line}`
             );
 
-            // Determinar la posición de inserción
-            // Si hay líneas relevantes, insertar antes de la primera; si no, en el inicio del fragmento
             let insertPosition: vscode.Position;
             if (relevantLines && relevantLines.length > 0) {
                 const firstRelevantLine = Math.min(...relevantLines);
                 insertPosition = new vscode.Position(firstRelevantLine, 0);
             } else {
-                insertPosition = new vscode.Position(fragment.startLine, 0);
+                insertPosition = new vscode.Position(step.portion.startLine, 0);
             }
 
-            // Insertar comentario con línea en blanco de separación
             const insertText = commentLines.join('\n') + '\n\n';
 
             const edit = new vscode.WorkspaceEdit();
             edit.insert(document.uri, insertPosition, insertText);
             await vscode.workspace.applyEdit(edit);
 
-            // Calcular el rango del comentario insertado
             const commentEndLine = insertPosition.line + commentLines.length;
             this.insertedCommentRanges.set(document.uri.toString(), {
                 startLine: insertPosition.line,
                 endLine: commentEndLine
             });
 
-            // Aplicar decoración violeta al comentario
-            const commentRanges: vscode.Range[] = [];
-            for (let i = insertPosition.line; i <= commentEndLine && i < document.lineCount; i++) {
-                const line = document.lineAt(i);
-                commentRanges.push(new vscode.Range(
-                    new vscode.Position(i, 0),
-                    new vscode.Position(i, line.text.length)
-                ));
-            }
             this.decorationManager.decorateCommentBlock(document, insertPosition.line, commentEndLine);
 
             console.log('[StudyWalkthroughManager] 💬 Comentario de explicación insertado');
             return new vscode.Range(insertPosition, new vscode.Position(commentEndLine + 1, 0));
         } catch (error) {
             console.error('[StudyWalkthroughManager] Error insertando comentario:', error);
-            return new vscode.Range(0, 0, 0, 0); // Invalid range
+            return new vscode.Range(0, 0, 0, 0);
         }
     }
 
     /**
-     * Limpia el comentario y decoraciones del fragmento actual
+     * Limpia el comentario y decoraciones del paso actual
      */
-    private async cleanupCurrentFragment(): Promise<void> {
-        const fragment = this.getCurrentFragment();
-        if (!fragment) {
+    private async cleanupCurrentStep(): Promise<void> {
+        const step = this.getCurrentStep();
+        if (!step) {
             return;
         }
 
         try {
-            const document = await vscode.workspace.openTextDocument(fragment.filePath);
+            const document = await vscode.workspace.openTextDocument(step.parentFragment.filePath);
             
-            // Limpiar comentario si existe
             const commentRange = this.insertedCommentRanges.get(document.uri.toString());
             if (commentRange) {
                 const edit = new vscode.WorkspaceEdit();
                 
-                // Eliminar las líneas del comentario
                 for (let i = commentRange.endLine; i >= commentRange.startLine; i--) {
                     if (i < document.lineCount) {
                         const line = document.lineAt(i);
@@ -451,25 +594,22 @@ export class StudyWalkthroughManager {
                 console.log('[StudyWalkthroughManager] 🧹 Comentario limpiado');
             }
 
-            // Limpiar decoraciones
             this.decorationManager.clearHighlights(document);
         } catch (error) {
-            console.error('[StudyWalkthroughManager] Error limpiando fragmento:', error);
+            console.error('[StudyWalkthroughManager] Error limpiando paso:', error);
         }
     }
 
     /**
-     * Limpia todos los comentarios y decoraciones de todos los fragmentos
+     * Limpia todos los comentarios y decoraciones
      */
-    private async cleanupAllFragments(): Promise<void> {
+    private async cleanupAllSteps(): Promise<void> {
         try {
-            // Limpiar todos los comentarios insertados
             for (const [uri, range] of this.insertedCommentRanges.entries()) {
                 try {
                     const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(uri));
                     const edit = new vscode.WorkspaceEdit();
                     
-                    // Eliminar las líneas del comentario
                     for (let i = range.endLine; i >= range.startLine; i--) {
                         if (i < document.lineCount) {
                             const line = document.lineAt(i);
@@ -487,12 +627,11 @@ export class StudyWalkthroughManager {
                 }
             }
 
-            // Limpiar decoraciones del editor actual
             this.decorationManager.clearAllHighlights();
             this.insertedCommentRanges.clear();
             console.log('[StudyWalkthroughManager] 🧹 Todos los comentarios limpiados');
         } catch (error) {
-            console.error('[StudyWalkthroughManager] Error limpiando fragmentos:', error);
+            console.error('[StudyWalkthroughManager] Error limpiando pasos:', error);
         }
     }
 
@@ -500,15 +639,15 @@ export class StudyWalkthroughManager {
      * Emite cambio de estado
      */
     private emitStateChange(): void {
-        const currentFragment = this.getCurrentFragment();
+        const currentStep = this.getCurrentStep();
         this._onWalkthroughStateChanged.fire({
             isActive: this.isActive,
             currentIndex: this.currentIndex,
-            totalFragments: this.fragments.length,
-            currentFile: currentFragment?.filePath,
-            currentLines: currentFragment ? {
-                start: currentFragment.startLine + 1,
-                end: currentFragment.endLine + 1
+            totalSteps: this.steps.length,
+            currentFile: currentStep?.parentFragment.filePath,
+            currentLines: currentStep ? {
+                start: currentStep.portion.startLine + 1,
+                end: currentStep.portion.endLine + 1
             } : undefined
         });
     }

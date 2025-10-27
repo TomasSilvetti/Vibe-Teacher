@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { CodeFragment, StudyWalkthroughState, DetectionStateChange } from '../../types/StudyWalkthrough';
+import { CodeFragment, StudyWalkthroughState, DetectionStateChange, CodePortion } from '../../types/StudyWalkthrough';
 import { StateManager } from '../../core/config/StateManager';
 
 /**
@@ -228,9 +228,12 @@ export class StudyWalkthroughDetector {
             existing.endLine = Math.max(existing.endLine, newFragment.endLine);
             existing.content = this.mergeFragmentContent(existing, newFragment);
             existing.timestamp = new Date();
+            // Re-dividir porciones después de agrupar
+            existing.portions = this.divideFragmentIntoPortions(existing);
             console.log(`[StudyWalkthroughDetector] 🔗 Fragmento agrupado con existente`);
         } else {
-            // Nuevo fragmento
+            // Nuevo fragmento - dividir en porciones
+            newFragment.portions = this.divideFragmentIntoPortions(newFragment);
             this.detectedFragments.push(newFragment);
             console.log(`[StudyWalkthroughDetector] ➕ Nuevo fragmento detectado. Total: ${this.detectedFragments.length}`);
         }
@@ -397,6 +400,7 @@ export class StudyWalkthroughDetector {
         this._onDetectionStateChanged.fire({
             isDetecting: this.isDetecting,
             fragmentCount: this.detectedFragments.length,
+            portionCount: this.getTotalPortionCount(),
             timestamp: new Date()
         });
     }
@@ -444,11 +448,90 @@ export class StudyWalkthroughDetector {
     }
 
     /**
+     * Obtiene el número total de porciones en todos los fragmentos
+     */
+    public getTotalPortionCount(): number {
+        return this.detectedFragments.reduce((total, fragment) => {
+            return total + (fragment.portions?.length || 0);
+        }, 0);
+    }
+
+    /**
      * Limpia los fragmentos detectados
      */
     public clearFragments(): void {
         this.detectedFragments = [];
         this.emitStateChange();
+    }
+
+    /**
+     * Divide un fragmento en porciones de 3 líneas significativas
+     */
+    public divideFragmentIntoPortions(fragment: CodeFragment): CodePortion[] {
+        const lines = fragment.content.split('\n');
+        const significantLines: { index: number; line: string }[] = [];
+
+        // Identificar líneas significativas (excluyendo vacías, solo llaves, solo comentarios)
+        for (let i = 0; i < lines.length; i++) {
+            if (this.isSignificantLine(lines[i])) {
+                significantLines.push({ index: i, line: lines[i] });
+            }
+        }
+
+        // Si no hay líneas significativas, retornar porción con todo el fragmento
+        if (significantLines.length === 0) {
+            return [{
+                id: `portion-${fragment.id}-0`,
+                startLine: fragment.startLine,
+                endLine: fragment.endLine,
+                lines: lines,
+                isSignificant: false
+            }];
+        }
+
+        // Dividir en porciones de 3 líneas significativas
+        const portions: CodePortion[] = [];
+        const LINES_PER_PORTION = 3;
+
+        for (let i = 0; i < significantLines.length; i += LINES_PER_PORTION) {
+            const portionLines = significantLines.slice(i, i + LINES_PER_PORTION);
+            const firstLineIndex = portionLines[0].index;
+            const lastLineIndex = portionLines[portionLines.length - 1].index;
+
+            portions.push({
+                id: `portion-${fragment.id}-${portions.length}`,
+                startLine: fragment.startLine + firstLineIndex,
+                endLine: fragment.startLine + lastLineIndex,
+                lines: portionLines.map(l => l.line),
+                isSignificant: true
+            });
+        }
+
+        return portions;
+    }
+
+    /**
+     * Verifica si una línea es significativa (no vacía, no solo comentario, no solo llaves)
+     */
+    private isSignificantLine(line: string): boolean {
+        const trimmed = line.trim();
+        
+        // Línea vacía
+        if (trimmed.length === 0) {
+            return false;
+        }
+
+        // Solo llaves o paréntesis
+        if (/^[{}()\[\];]*$/.test(trimmed)) {
+            return false;
+        }
+
+        // Solo comentario
+        if (/^(\/\/|\/\*|\*|#)/.test(trimmed)) {
+            return false;
+        }
+
+        return true;
     }
 
     /**

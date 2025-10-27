@@ -20,6 +20,26 @@ export enum VibeTeacherMode {
 }
 
 /**
+ * Modos de explicación de porciones
+ */
+export enum PortionExplanationMode {
+    ALL = 'all',
+    HALF = 'half',
+    SINGLE = 'single'
+}
+
+/**
+ * Representa una porción de código dentro de un fragmento
+ */
+export interface CodePortion {
+    id: string;
+    startLine: number;
+    endLine: number;
+    lines: string[];
+    isSignificant: boolean;
+}
+
+/**
  * Representa un fragmento de código detectado
  */
 export interface CodeFragment {
@@ -33,6 +53,29 @@ export interface CodeFragment {
     explanation?: string;
     relevantLines?: number[];
     commentRange?: { startLine: number; endLine: number };
+    portions?: CodePortion[];
+}
+
+/**
+ * Representa una porción de código con referencia a su fragmento padre
+ */
+export interface PortionWithFragment {
+    portion: CodePortion;
+    fragment: CodeFragment;
+    stepIndex: number;
+    totalSteps: number;
+}
+
+/**
+ * Representa un paso en el Study Walkthrough basado en porciones
+ */
+export interface WalkthroughStep {
+    portion: CodePortion;
+    parentFragment: CodeFragment;
+    stepIndex: number;
+    totalSteps: number;
+    explanation?: string;
+    relevantLines?: number[];
 }
 
 /**
@@ -51,6 +94,7 @@ export interface WalkthroughSession {
 export interface DetectionStateChange {
     isDetecting: boolean;
     fragmentCount: number;
+    portionCount: number;
     timestamp: Date;
 }
 

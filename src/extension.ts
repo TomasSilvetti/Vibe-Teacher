@@ -140,9 +140,9 @@ export function activate(context: vscode.ExtensionContext) {
     );
     context.subscriptions.push(startWalkthroughCommand);
 
-    // Register next fragment command (Ctrl+Shift+N)
-    const nextFragmentCommand = vscode.commands.registerCommand(
-        'vibeteacher.nextFragment',
+    // Register next step command (Ctrl+Shift+N)
+    const nextStepCommand = vscode.commands.registerCommand(
+        'vibeteacher.nextStep',
         async () => {
             if (walkthroughManager.isWalkthroughActive()) {
                 await walkthroughManager.navigateNext();
@@ -150,11 +150,11 @@ export function activate(context: vscode.ExtensionContext) {
             }
         }
     );
-    context.subscriptions.push(nextFragmentCommand);
+    context.subscriptions.push(nextStepCommand);
 
-    // Register previous fragment command (Ctrl+Shift+P)
-    const previousFragmentCommand = vscode.commands.registerCommand(
-        'vibeteacher.previousFragment',
+    // Register previous step command (Ctrl+Shift+P)
+    const previousStepCommand = vscode.commands.registerCommand(
+        'vibeteacher.previousStep',
         async () => {
             if (walkthroughManager.isWalkthroughActive()) {
                 await walkthroughManager.navigatePrevious();
@@ -162,7 +162,7 @@ export function activate(context: vscode.ExtensionContext) {
             }
         }
     );
-    context.subscriptions.push(previousFragmentCommand);
+    context.subscriptions.push(previousStepCommand);
 
     // Register finish walkthrough command
     const finishWalkthroughCommand = vscode.commands.registerCommand(

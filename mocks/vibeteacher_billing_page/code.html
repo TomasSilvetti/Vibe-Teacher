@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>VibeTeacher - Billing &amp; Plan</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
+<script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "primary": "#7f13ec",
+              "background-light": "#f7f6f8",
+              "background-dark": "#191022",
+            },
+            fontFamily: {
+              "display": ["Space Grotesk", "sans-serif"]
+            },
+            borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+</head>
+<body>
+<div class="relative flex h-auto min-h-screen w-full flex-col bg-background-light dark:bg-background-dark group/design-root font-display" style='font-family: "Space Grotesk", "Noto Sans", sans-serif;'>
+<div class="layout-container flex h-full grow flex-col">
+<div class="flex flex-1 justify-center py-5 px-4 sm:px-10 md:px-20 lg:px-40">
+<div class="layout-content-container flex flex-col w-full max-w-[960px] flex-1">
+<header class="flex items-center justify-between whitespace-nowrap border-b border-solid border-white/10 px-4 sm:px-10 py-3">
+<div class="flex items-center gap-4 text-white">
+<div class="size-6 text-primary">
+<svg fill="none" viewbox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+<g clip-path="url(#clip0_6_319)">
+<path d="M8.57829 8.57829C5.52816 11.6284 3.451 15.5145 2.60947 19.7452C1.76794 23.9758 2.19984 28.361 3.85056 32.3462C5.50128 36.3314 8.29667 39.7376 11.8832 42.134C15.4698 44.5305 19.6865 45.8096 24 45.8096C28.3135 45.8096 32.5302 44.5305 36.1168 42.134C39.7033 39.7375 42.4987 36.3314 44.1494 32.3462C45.8002 28.361 46.2321 23.9758 45.3905 19.7452C44.549 15.5145 42.4718 11.6284 39.4217 8.57829L24 24L8.57829 8.57829Z" fill="currentColor"></path>
+</g>
+<defs>
+<clippath id="clip0_6_319"><rect fill="white" height="48" width="48"></rect></clippath>
+</defs>
+</svg>
+</div>
+<h2 class="text-white text-lg font-bold leading-tight tracking-[-0.015em]">VibeTeacher</h2>
+</div>
+<div class="hidden md:flex flex-1 justify-end gap-8">
+<div class="flex items-center gap-9">
+<a class="text-white/80 hover:text-white transition-colors text-sm font-medium leading-normal" href="#">Dashboard</a>
+<a class="text-white/80 hover:text-white transition-colors text-sm font-medium leading-normal" href="#">Settings</a>
+<a class="text-white text-sm font-medium leading-normal" href="#">Billing</a>
+</div>
+<button class="flex max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-lg h-10 bg-white/10 hover:bg-white/20 text-white gap-2 text-sm font-bold leading-normal tracking-[0.015em] min-w-0 px-2.5">
+<span class="material-symbols-outlined text-white text-xl">notifications</span>
+</button>
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10" data-alt="User avatar image with an abstract gradient" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDEL5FF6hY75JTvy8cFc7nVCEW96i5aGVWiSXPqgJOaHRqP10-y6ctg4AhfSc57Cj6RBZDfoR0bYAHtdSEO_1IabJjN5QYbqn8xdAEYf4r6Jjb1er5Al-iBpIg4HCRODFKyWQs6jGyD9b1vEe-iP4PNpzsVcDaiv-Esz0QoiLP4MNX1EWcRRtMPfrfV0uO12Ofx1IYxc0MCzqTRV061Ri4BhH4TEvKDuG_XPqayDMQ-VMOdlMaWWdG9jTQAv4QsjiTiiGuoaQ8-VjlT");'></div>
+</div>
+<button class="md:hidden flex items-center justify-center rounded-lg h-10 w-10 bg-white/10 text-white">
+<span class="material-symbols-outlined">menu</span>
+</button>
+</header>
+<main class="flex-1 mt-8">
+<div class="flex flex-wrap justify-between gap-3 p-4">
+<p class="text-white text-4xl font-black leading-tight tracking-[-0.033em] min-w-72">Billing &amp; Plan</p>
+</div>
+<div class="flex px-4 py-3">
+<div class="flex flex-col sm:flex-row h-auto sm:h-10 w-full flex-1 items-center justify-center rounded-lg bg-white/5 p-1 gap-1">
+<label class="flex cursor-pointer h-full w-full sm:grow items-center justify-center overflow-hidden rounded-lg px-2 py-2 sm:py-0 has-[:checked]:bg-background-dark has-[:checked]:shadow-[0_0_4px_rgba(0,0,0,0.1)] has-[:checked]:text-white text-white/60 text-sm font-medium leading-normal">
+<span class="truncate">Current Plan &amp; Usage</span>
+<input checked="" class="invisible w-0" name="billing-tabs" type="radio" value="Current Plan &amp; Usage"/>
+</label>
+<label class="flex cursor-pointer h-full w-full sm:grow items-center justify-center overflow-hidden rounded-lg px-2 py-2 sm:py-0 has-[:checked]:bg-background-dark has-[:checked]:shadow-[0_0_4px_rgba(0,0,0,0.1)] has-[:checked]:text-white text-white/60 text-sm font-medium leading-normal">
+<span class="truncate">Invoice History</span>
+<input class="invisible w-0" name="billing-tabs" type="radio" value="Invoice History"/>
+</label>
+<label class="flex cursor-pointer h-full w-full sm:grow items-center justify-center overflow-hidden rounded-lg px-2 py-2 sm:py-0 has-[:checked]:bg-background-dark has-[:checked]:shadow-[0_0_4px_rgba(0,0,0,0.1)] has-[:checked]:text-white text-white/60 text-sm font-medium leading-normal">
+<span class="truncate">Payment Method</span>
+<input class="invisible w-0" name="billing-tabs" type="radio" value="Payment Method"/>
+</label>
+</div>
+</div>
+<div class="mt-6 flex flex-col gap-8 p-4">
+<section id="current-plan">
+<h3 class="text-2xl font-bold text-white mb-4">Current Plan &amp; Usage</h3>
+<div class="bg-white/5 border border-white/10 rounded-xl p-6">
+<div class="flex flex-wrap gap-4">
+<div class="flex min-w-[158px] flex-1 flex-col gap-2 rounded-lg bg-background-dark p-6 border border-white/10">
+<p class="text-white/80 text-base font-medium leading-normal">Current Plan</p>
+<p class="text-white tracking-light text-2xl font-bold leading-tight">VibeTeacher Pro</p>
+</div>
+<div class="flex min-w-[158px] flex-1 flex-col gap-2 rounded-lg bg-background-dark p-6 border border-white/10">
+<p class="text-white/80 text-base font-medium leading-normal">Renews On</p>
+<p class="text-white tracking-light text-2xl font-bold leading-tight">December 21, 2024</p>
+</div>
+</div>
+<div class="flex flex-col gap-6 mt-6">
+<div class="flex flex-col gap-3">
+<p class="text-white text-base font-medium leading-normal">AI Completions Usage</p>
+<div class="rounded-full bg-white/10 h-2"><div class="h-2 rounded-full bg-primary" style="width: 65%;"></div></div>
+<p class="text-white/60 text-sm font-normal leading-normal">1300 / 2000 used</p>
+</div>
+<div class="flex flex-col gap-3">
+<p class="text-white text-base font-medium leading-normal">Code Reviews Usage</p>
+<div class="rounded-full bg-white/10 h-2"><div class="h-2 rounded-full bg-primary" style="width: 40%;"></div></div>
+<p class="text-white/60 text-sm font-normal leading-normal">20 / 50 used</p>
+</div>
+</div>
+<div class="flex flex-col sm:flex-row gap-4 mt-8 pt-6 border-t border-white/10">
+<button class="flex w-full sm:w-auto items-center justify-center rounded-lg bg-primary h-10 px-6 text-sm font-bold text-white hover:bg-primary/80 transition-colors">Upgrade Plan</button>
+<button class="flex w-full sm:w-auto items-center justify-center rounded-lg bg-transparent h-10 px-6 text-sm font-bold text-white/60 hover:text-white hover:bg-white/10 transition-colors">Cancel Subscription</button>
+</div>
+</div>
+</section>
+<section id="invoice-history">
+<h3 class="text-2xl font-bold text-white mb-4">Invoice History</h3>
+<div class="bg-white/5 border border-white/10 rounded-xl overflow-x-auto">
+<table class="w-full text-left">
+<thead class="border-b border-white/10">
+<tr>
+<th class="p-4 text-sm font-medium text-white/80">Invoice ID</th>
+<th class="p-4 text-sm font-medium text-white/80">Date</th>
+<th class="p-4 text-sm font-medium text-white/80">Amount</th>
+<th class="p-4 text-sm font-medium text-white/80">Status</th>
+<th class="p-4 text-sm font-medium text-white/80 text-right"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="border-b border-white/10">
+<td class="p-4 text-sm text-white/80">#VT2024-005</td>
+<td class="p-4 text-sm text-white/80">Nov 21, 2024</td>
+<td class="p-4 text-sm text-white/80">$10.00</td>
+<td class="p-4 text-sm">
+<span class="inline-flex items-center gap-1.5 rounded-full bg-green-500/10 px-2 py-0.5 text-xs font-medium text-green-400">Paid</span>
+</td>
+<td class="p-4 text-right">
+<button class="text-white/60 hover:text-white"><span class="material-symbols-outlined text-xl">download</span></button>
+</td>
+</tr>
+<tr class="border-b border-white/10">
+<td class="p-4 text-sm text-white/80">#VT2024-004</td>
+<td class="p-4 text-sm text-white/80">Oct 21, 2024</td>
+<td class="p-4 text-sm text-white/80">$10.00</td>
+<td class="p-4 text-sm">
+<span class="inline-flex items-center gap-1.5 rounded-full bg-green-500/10 px-2 py-0.5 text-xs font-medium text-green-400">Paid</span>
+</td>
+<td class="p-4 text-right">
+<button class="text-white/60 hover:text-white"><span class="material-symbols-outlined text-xl">download</span></button>
+</td>
+</tr>
+<tr>
+<td class="p-4 text-sm text-white/80">#VT2024-003</td>
+<td class="p-4 text-sm text-white/80">Sep 21, 2024</td>
+<td class="p-4 text-sm text-white/80">$10.00</td>
+<td class="p-4 text-sm">
+<span class="inline-flex items-center gap-1.5 rounded-full bg-yellow-500/10 px-2 py-0.5 text-xs font-medium text-yellow-400">Pending</span>
+</td>
+<td class="p-4 text-right">
+<button class="text-white/60 hover:text-white"><span class="material-symbols-outlined text-xl">download</span></button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="payment-method">
+<h3 class="text-2xl font-bold text-white mb-4">Payment Method</h3>
+<div class="bg-white/5 border border-white/10 rounded-xl p-6">
+<div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+<div class="flex items-center gap-4">
+<img class="h-10 w-auto rounded" data-alt="Visa card logo" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDoEo2kDqKL8anB10DR7DIu2R95pWan9Vj0zLkO1V2HfBYzBi3CmogaYDfNrJNk9U8UZcIRvWJoAp5AJXF1_3AmTkaUj0p4_01_roPi1KiRfKyhBN2mSMkNeQyy42s4ZSb0R1eJZ5gqYYueE0WIjS-q7NAaEjcQpC6tbcPmFjzyHXkgGwKpsL-4AP65OmKal6E-35v2ukO42CfDrqr2EIuZDA_gXDlMTucDevta6XC20yVhvXbv7U-HC2rTtdfOi-yiUHLI5WwC6E3d"/>
+<div>
+<p class="text-white font-medium">Visa ending in 4242</p>
+<p class="text-sm text-white/60">Expires 12/25</p>
+</div>
+</div>
+<button class="flex w-full sm:w-auto items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 h-10 px-6 text-sm font-bold text-white transition-colors">Update Payment Method</button>
+</div>
+<div class="mt-6 pt-6 border-t border-white/10">
+<p class="text-sm text-white/60 flex items-center gap-2">
+<span class="material-symbols-outlined text-base">lock</span>
+                                            Securely processed by Stripe
+                                        </p>
+</div>
+</div>
+</section>
+</div>
+</main>
+</div>
+</div>
+</div>
+</div>
+</body></html>

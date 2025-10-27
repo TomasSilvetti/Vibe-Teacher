@@ -1,0 +1,145 @@
+```mermaid
+graph TB
+    %% Main Entry Point
+    VSCodeExtension["VS Code Extension\n(extension.ts)"] --> StateManager["State Manager\n(StateManager.ts)"]
+
+    %% Core Infrastructure
+    StateManager --> CoreUtils["Core Utilities\n(utils/)\n- PerformanceMonitor\n- helpers"]
+    StateManager --> Config["Configuration\n(types/)"]
+
+    %% Main Service Layer
+    VSCodeExtension --> AIDetector["AI Code Detector\n(AICodeDetector.ts)"]
+    AIDetector --> DetectorStrategies["Detection Strategies\n- File Creation\n- File Changes\n- File Saves"]
+
+    AIDetector --> QuestionGenerator["Question Generator\n(LLM Service)"]
+    QuestionGenerator --> ClaudeService["Claude Service\n(ClaudeService.ts)"]
+    ClaudeService --> LLMProviders["LLM Providers\n- Claude\n- OpenAI\n- Gemini"]
+
+    QuestionGenerator --> QuizManager["Quiz Manager\n(AnnotationChallenge.ts)"]
+    QuizManager --> QuizEngine["Quiz Engine\nChallenge Management"]
+
+    %% Study Mode Components
+    VSCodeExtension --> StudyDetector["Study Mode Detector\n(StudyWalkthroughDetector.ts)"]
+    StudyDetector --> StudyManager["Study Manager\n(StudyWalkthroughManager.ts)"]
+    StudyManager --> StudyEngine["Study Engine\nFragment Analysis & Navigation"]
+
+    %% UI Components
+    VSCodeExtension --> SidebarProvider["Sidebar Provider\n(SidebarProvider.ts)"]
+    SidebarProvider --> WebView["WebView UI\nReact-based Interface"]
+
+    SidebarProvider --> StatusBar["Status Bar Manager\n(StatusBarManager.ts)"]
+
+    QuizManager --> DecorationManager["Decoration Manager\n(DecorationManager.ts)"]
+    DecorationManager --> CodeDecorations["Code Decorations\n- Line Highlighting\n- Visual Feedback"]
+
+    %% Data Layer
+    QuizManager --> DataStorage["Data Storage\n(storage/)\n- Progress Tracking\n- Answer History\n- Statistics"]
+    StudyManager --> DataStorage
+
+    DataStorage --> Models["Data Models\n(models/)"]
+    Models --> QuizModels["Quiz Models\n- Challenges\n- Answers\n- Progress"]
+    Models --> StudyModels["Study Models\n- Fragments\n- Sessions\n- Navigation"]
+
+    %% External Integrations
+    ClaudeService --> APIClient["API Client\nAxios HTTP Client"]
+    APIClient --> ExternalAPIs["External APIs\n- Claude API\n- OpenAI API\n- Gemini API"]
+
+    %% Configuration
+    Config --> UserSettings["User Settings\nQuiz Config, Difficulty, LLM Choice"]
+    StateManager --> PersistentStorage["Persistent Storage\nVS Code Memento API"]
+
+    %% Main Data Flow
+    subgraph "Core Flow"
+        direction LR
+        FileOperations["File Operations\nCreate/Change/Save"] --> AIDetector
+        AIDetector --> QuestionGenerator
+        QuestionGenerator --> QuizManager
+        QuizManager --> SidebarProvider
+        SidebarProvider --> UserInteraction["User Interaction\nAnswer Questions, View Progress"]
+        UserInteraction --> QuizManager
+        QuizManager --> DataStorage
+    end
+
+    %% Study Mode Flow
+    subgraph "Study Mode Flow"
+        direction LR
+        CodeFragments["Code Fragments\nDetection & Analysis"] --> StudyDetector
+        StudyDetector --> StudyManager
+        StudyManager --> StudyEngine
+        StudyEngine --> StudyNavigation["Study Navigation\nStep-by-step Guide"]
+        StudyNavigation --> UserInteraction
+    end
+
+    %% Status and Feedback
+    subgraph "Status & Feedback"
+        direction LR
+        QuizManager --> StatusUpdates["Status Updates\nScore, Progress, Results"]
+        StudyManager --> StudyStatus["Study Status\nSession Info, Completion"]
+
+        StatusUpdates --> StatusBar
+        StudyStatus --> SidebarProvider
+        DecorationManager --> CodeDecorations
+    end
+
+    %% Key Architecture Patterns
+    subgraph "Architecture Patterns"
+        direction TB
+        ObserverPattern["Observer Pattern\nEvent-Driven Updates"]
+        StrategyPattern["Strategy Pattern\nPluggable LLM Providers"]
+        SingletonPattern["Singleton Pattern\nGlobal State Management"]
+        ServiceLayer["Service Layer Architecture\nClear Separation of Concerns"]
+    end
+
+    %% Styling
+    classDef mainComponent fill:#4a90e2,stroke:#2c5aa0,stroke-width:2px,color:white
+    classDef service fill:#7ed321,stroke:#5ba517,stroke-width:1px,color:white
+    classDef ui fill:#f5a623,stroke:#d58512,stroke-width:1px,color:white
+    classDef data fill:#bd10e0,stroke:#9013fe,stroke-width:1px,color:white
+    classDef external fill:#50e3c2,stroke:#26c6da,stroke-width:1px,color:white
+
+    class VSCodeExtension,AIDetector,QuestionGenerator,QuizManager,StudyDetector,StudyManager mainComponent
+    class ClaudeService,APIClient service
+    class SidebarProvider,WebView,StatusBar,DecorationManager,CodeDecorations ui
+    class StateManager,CoreUtils,Config,DataStorage,Models,QuizModels,StudyModels data
+    class LLMProviders,ExternalAPIs,UserSettings,PersistentStorage external
+
+    class ObserverPattern,StrategyPattern,SingletonPattern,ServiceLayer service
+```
+
+```mermaid
+sequenceDiagram
+    participant User as User
+    participant IDE as VS Code IDE
+    participant Extension as Extension
+    participant Detector as AI Code Detector
+    participant LLM as Question Generator
+    participant Quiz as Quiz Manager
+    participant UI as Sidebar UI
+    participant Storage as Data Storage
+
+    User->>IDE: Creates/Modifies Code
+    IDE->>Extension: File Event
+    Extension->>Detector: Analyze Code
+    Detector->>Detector: Check AI Pattern
+    alt AI Code Detected
+        Detector->>LLM: Generate Question
+        LLM->>LLM: Call Claude API
+        LLM->>Quiz: Return Question
+        Quiz->>UI: Show Challenge
+        UI->>User: Display Question
+        User->>UI: Submit Answer
+        UI->>Quiz: Validate Answer
+        Quiz->>Storage: Update Progress
+        Quiz->>UI: Show Result
+    else No AI Code
+        Extension->>Storage: Skip Challenge
+    end
+
+    User->>UI: Toggle Study Mode
+    UI->>Quiz: Start Session
+    Quiz->>Storage: Initialize Tracking
+
+    User->>UI: Select Difficulty
+    UI->>LLM: Update Settings
+    LLM->>Storage: Save Configuration
+```

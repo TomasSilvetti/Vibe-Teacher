@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>VibeTeacher - Learn While You Code</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#7f13ec",
+                        "background-light": "#f7f6f8",
+                        "background-dark": "#191022",
+                    },
+                    fontFamily: {
+                        "display": ["Space Grotesk", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings:
+                'FILL' 0,
+                'wght' 400,
+                'GRAD' 0,
+                'opsz' 24
+        }
+    </style>
+</head>
+<body class="font-display bg-background-light dark:bg-background-dark text-[#F5F5F5]">
+<div class="relative flex h-auto min-h-screen w-full flex-col group/design-root overflow-x-hidden">
+<header class="sticky top-0 z-50 w-full bg-background-dark/80 backdrop-blur-md">
+<nav class="container mx-auto flex items-center justify-between px-6 py-4">
+<a class="flex items-center gap-3 text-white" href="#">
+<div class="size-6 text-primary">
+<svg fill="currentColor" viewbox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+<g clip-path="url(#clip0_6_319)">
+<path d="M8.57829 8.57829C5.52816 11.6284 3.451 15.5145 2.60947 19.7452C1.76794 23.9758 2.19984 28.361 3.85056 32.3462C5.50128 36.3314 8.29667 39.7376 11.8832 42.134C15.4698 44.5305 19.6865 45.8096 24 45.8096C28.3135 45.8096 32.5302 44.5305 36.1168 42.134C39.7033 39.7375 42.4987 36.3314 44.1494 32.3462C45.8002 28.361 46.2321 23.9758 45.3905 19.7452C44.549 15.5145 42.4718 11.6284 39.4217 8.57829L24 24L8.57829 8.57829Z"></path>
+</g>
+<defs>
+<clippath id="clip0_6_319">
+<rect fill="white" height="48" width="48"></rect>
+</clippath>
+</defs>
+</svg>
+</div>
+<h2 class="text-xl font-bold leading-tight tracking-tighter">VibeTeacher</h2>
+</a>
+<div class="hidden items-center gap-8 md:flex">
+<div class="flex items-center gap-6">
+<a class="relative text-sm font-medium text-white transition-colors hover:text-primary" href="#">
+                            Features
+                            <span class="absolute -bottom-2 left-0 h-0.5 w-full scale-x-0 rounded-full bg-primary transition-transform group-hover:scale-x-100"></span>
+</a>
+<a class="relative text-sm font-medium text-white transition-colors hover:text-primary" href="#">
+                            How It Works
+                            <span class="absolute -bottom-2 left-0 h-0.5 w-full scale-x-0 rounded-full bg-primary transition-transform group-hover:scale-x-100"></span>
+</a>
+<a class="relative text-sm font-medium text-white transition-colors hover:text-primary" href="#">
+<span>Documentation</span>
+<span class="absolute -bottom-[2.1rem] left-1/2 h-0.5 w-full -translate-x-1/2 rounded-full bg-primary"></span>
+</a>
+<a class="relative text-sm font-medium text-white transition-colors hover:text-primary" href="#">
+                            Pricing
+                            <span class="absolute -bottom-2 left-0 h-0.5 w-full scale-x-0 rounded-full bg-primary transition-transform group-hover:scale-x-100"></span>
+</a>
+</div>
+<div class="flex items-center gap-2">
+<button class="flex h-10 min-w-[84px] max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-lg border-2 border-transparent bg-primary/20 px-4 text-sm font-bold leading-normal text-white transition-all hover:border-primary hover:bg-primary/30">
+<span class="truncate">Log In</span>
+</button>
+<button class="flex h-10 min-w-[84px] max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-lg bg-primary px-4 text-sm font-bold leading-normal text-white transition-opacity hover:opacity-90">
+<span class="truncate">Register</span>
+</button>
+</div>
+</div>
+<button class="md:hidden text-white">
+<span class="material-symbols-outlined" data-icon="menu">menu</span>
+</button>
+</nav>
+</header>
+<main class="flex-grow container mx-auto px-6 py-12">
+<div class="flex flex-col items-center justify-center text-center py-24">
+<h1 class="text-4xl md:text-6xl font-bold tracking-tighter mb-4 text-white">Learn While You Code</h1>
+<p class="text-lg md:text-xl text-gray-400 max-w-2xl">VibeTeacher is a Visual Studio Code extension that helps you master new skills directly within your development environment. Stop context switching, start learning.</p>
+</div>
+</main>
+</div>
+</body></html>

@@ -121,6 +121,16 @@
           "type": "boolean",
           "default": true,
           "description": "Enable visual highlighting of code lines"
+        },
+        "vibeteacher.studyPortionMode": {
+          "type": "string",
+          "enum": [
+            "all",
+            "half",
+            "single"
+          ],
+          "default": "all",
+          "description": "How many code portions to explain per session: all, half, or single"
         }
       }
     }

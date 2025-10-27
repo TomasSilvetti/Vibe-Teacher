@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>VibeTeacher - Learn While You Code</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
+<style>
+      .material-symbols-outlined {
+        font-variation-settings:
+        'FILL' 0,
+        'wght' 400,
+        'GRAD' 0,
+        'opsz' 24
+      }
+    </style>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "primary": "#7f13ec",
+              "background-light": "#f7f6f8",
+              "background-dark": "#191022",
+            },
+            fontFamily: {
+              "display": ["Space Grotesk", "sans-serif"]
+            },
+            borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-gray-800 dark:text-gray-300">
+<div class="relative w-full overflow-x-hidden group/design-root">
+<div class="layout-container flex flex-col">
+<!-- TopNavBar -->
+<header class="sticky top-0 z-50 flex items-center justify-center border-b border-solid border-white/10 bg-background-dark/80 px-4 py-3 backdrop-blur-md">
+<div class="flex w-full max-w-5xl items-center justify-between">
+<div class="flex items-center gap-4 text-white">
+<div class="size-6 text-primary">
+<svg fill="none" viewbox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+<g clip-path="url(#clip0_6_319)">
+<path d="M8.57829 8.57829C5.52816 11.6284 3.451 15.5145 2.60947 19.7452C1.76794 23.9758 2.19984 28.361 3.85056 32.3462C5.50128 36.3314 8.29667 39.7376 11.8832 42.134C15.4698 44.5305 19.6865 45.8096 24 45.8096C28.3135 45.8096 32.5302 44.5305 36.1168 42.134C39.7033 39.7375 42.4987 36.3314 44.1494 32.3462C45.8002 28.361 46.2321 23.9758 45.3905 19.7452C44.549 15.5145 42.4718 11.6284 39.4217 8.57829L24 24L8.57829 8.57829Z" fill="currentColor"></path>
+</g>
+<defs>
+<clippath id="clip0_6_319"><rect fill="white" height="48" width="48"></rect></clippath>
+</defs>
+</svg>
+</div>
+<h2 class="text-white text-lg font-bold">VibeTeacher</h2>
+</div>
+<nav class="hidden items-center gap-8 md:flex">
+<a class="text-white/80 text-sm font-medium transition hover:text-white" href="#">Features</a>
+<a class="text-white/80 text-sm font-medium transition hover:text-white" href="#">Benefits</a>
+<a class="text-white/80 text-sm font-medium transition hover:text-white" href="#">Pricing</a>
+<a class="text-white/80 text-sm font-medium transition hover:text-white" href="#">Testimonials</a>
+</nav>
+<button class="flex min-w-[84px] cursor-pointer items-center justify-center overflow-hidden rounded-lg h-10 px-4 bg-primary text-white text-sm font-bold transition hover:bg-primary/90">
+<span class="truncate">Install Extension</span>
+</button>
+</div>
+</header>
+<main class="flex flex-1 justify-center py-5">
+<div class="flex w-full max-w-5xl flex-col">
+<!-- HeroSection -->
+<section class="w-full @container py-10">
+<div class="px-4">
+<div class="flex min-h-[480px] flex-col gap-6 rounded-xl bg-cover bg-center bg-no-repeat @[480px]:gap-8 items-center justify-center p-4 text-center" data-alt="Abstract purple and dark blue gradient background representing code and data flow" style="background-image: linear-gradient(rgba(25, 16, 34, 0.8) 0%, rgba(25, 16, 34, 0.95) 100%), url('https://lh3.googleusercontent.com/aida-public/AB6AXuCcRqL47lyG3QjKslEmXW0U39Jd07oxvZnMr7RC_xIccMbuteHLvgzZoS-xAsMtoSreIWJd1hXpqqsfAIIPODpxUQi594GjSw7Y_Lmc1JAmxkVVPYtQQLJW2Nh1KH-xrVvldW3OY_e6cx6zLe_SR__4G5MrprxdwJwdclOzFdNmf92o2_nxUic0FZxbsNSVe4O-Y2t1BEMjss9VKFteVJO3K5sLximgHDvXbq-IAvqUAfuSl9Gs-Uhn36gjam5Q67k573aQYOGi1g07');">
+<div class="flex flex-col gap-4">
+<h1 class="text-white text-4xl font-bold leading-tight tracking-tighter @[480px]:text-6xl">
+                                        Learn While You Code. Never Leave Your Editor.
+                                    </h1>
+<p class="text-white/80 text-base font-normal leading-normal @[480px]:text-lg max-w-2xl mx-auto">
+                                        VibeTeacher integrates seamlessly into your VS Code workflow, providing real-time feedback and contextual tutorials to help you write better code, faster.
+                                    </p>
+</div>
+<button class="flex min-w-[84px] cursor-pointer items-center justify-center overflow-hidden rounded-lg h-12 px-6 bg-primary text-white text-base font-bold transition hover:bg-primary/90">
+<span class="truncate">Get Started for Free</span>
+</button>
+</div>
+</div>
+</section>
+<!-- "How it Works" Section with TextGrid -->
+<section class="w-full py-10">
+<h2 class="text-white text-2xl font-bold leading-tight tracking-tight px-4 pb-4 pt-5 text-center sm:text-3xl">How It Works</h2>
+<div class="grid grid-cols-1 gap-4 p-4 md:grid-cols-3">
+<div class="flex flex-1 flex-col gap-3 rounded-xl border border-white/10 bg-white/5 p-6 text-center items-center">
+<div class="text-primary text-4xl">
+<span class="material-symbols-outlined">download</span>
+</div>
+<div class="flex flex-col gap-1">
+<h3 class="text-white text-lg font-bold">1. Install</h3>
+<p class="text-white/70 text-sm font-normal">Quickly add VibeTeacher to your VS Code from the marketplace.</p>
+</div>
+</div>
+<div class="flex flex-1 flex-col gap-3 rounded-xl border border-white/10 bg-white/5 p-6 text-center items-center">
+<div class="text-primary text-4xl">
+<span class="material-symbols-outlined">code</span>
+</div>
+<div class="flex flex-col gap-1">
+<h3 class="text-white text-lg font-bold">2. Code</h3>
+<p class="text-white/70 text-sm font-normal">Write code as you normally would in your favorite editor.</p>
+</div>
+</div>
+<div class="flex flex-1 flex-col gap-3 rounded-xl border border-white/10 bg-white/5 p-6 text-center items-center">
+<div class="text-primary text-4xl">
+<span class="material-symbols-outlined">lightbulb</span>
+</div>
+<div class="flex flex-col gap-1">
+<h3 class="text-white text-lg font-bold">3. Get Insights</h3>
+<p class="text-white/70 text-sm font-normal">Receive real-time feedback and contextual tutorials instantly.</p>
+</div>
+</div>
+</div>
+</section>
+<!-- Feature Showcase Section -->
+<section class="w-full py-10 @container">
+<div class="flex flex-col gap-8 px-4">
+<div class="flex flex-col gap-3 text-center">
+<h2 class="text-white text-3xl font-bold leading-tight tracking-tight">Core Features for the Modern Developer</h2>
+<p class="text-white/70 text-base font-normal max-w-2xl mx-auto">
+                                    Everything you need to accelerate your learning and improve your code quality, without breaking your flow.
+                                </p>
+</div>
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+<div class="flex flex-1 flex-col gap-4 rounded-xl border border-white/10 bg-white/5 p-6">
+<div class="text-primary text-3xl">
+<span class="material-symbols-outlined">saved_search</span>
+</div>
+<div class="flex flex-col gap-1">
+<h3 class="text-white text-lg font-bold">Real-time Code Analysis</h3>
+<p class="text-white/70 text-sm font-normal">Get instant feedback on your code, identifying areas for improvement and suggesting best practices.</p>
+</div>
+</div>
+<div class="flex flex-1 flex-col gap-4 rounded-xl border border-white/10 bg-white/5 p-6">
+<div class="text-primary text-3xl">
+<span class="material-symbols-outlined">rule</span>
+</div>
+<div class="flex flex-col gap-1">
+<h3 class="text-white text-lg font-bold">Curated Learning Paths</h3>
+<p class="text-white/70 text-sm font-normal">Follow structured tutorials and lessons tailored to the frameworks and languages you're using.</p>
+</div>
+</div>
+<div class="flex flex-1 flex-col gap-4 rounded-xl border border-white/10 bg-white/5 p-6">
+<div class="text-primary text-3xl">
+<span class="material-symbols-outlined">monitoring</span>
+</div>
+<div class="flex flex-col gap-1">
+<h3 class="text-white text-lg font-bold">Progress Tracking</h3>
+<p class="text-white/70 text-sm font-normal">Visualize your skill development and track your learning journey over time with detailed analytics.</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Testimonial Slider Section -->
+<section class="w-full py-10">
+<div class="flex flex-col gap-8 px-4">
+<div class="text-center">
+<h2 class="text-white text-3xl font-bold leading-tight tracking-tight">Loved by Vibecoders</h2>
+<p class="text-white/70 text-base mt-2">See what developers are saying about their experience.</p>
+</div>
+<div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+<div class="flex flex-col gap-4 rounded-xl border border-white/10 bg-white/5 p-6">
+<div class="flex items-center gap-4">
+<img class="h-12 w-12 rounded-full object-cover" data-alt="Portrait of Alex Johnson" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAydUPpU-L8EE1v0pb2zo8PW0AxwDLN5RFEg10t2IFLosSIE8pA5fBak926LLUhgqw-_NblBLzWrqMWIyobAoUAmQgN1PfDd22KQLUx9mvnbBFYJI4o-KpQmjVLcpuWkayGAovDzUn28LcJh95Yq30gFJVXA80IhxnYOQ5XKEAJfrx47m9BXy05KxbyWF5jPav6lBNR4GNncjuWkVuODjj_uu-kmjfgzhMZzOaBTtsEC9dRZ5CxHymV2WGxMJCtVsMes65hzuDpEaBU"/>
+<div>
+<h4 class="font-bold text-white">Alex Johnson</h4>
+<p class="text-sm text-white/70">Frontend Developer</p>
+</div>
+</div>
+<blockquote class="text-white/90">"VibeTeacher is a game-changer. The contextual tips helped me master React Hooks in half the time. It's like having a senior dev pair-programming with you 24/7."</blockquote>
+</div>
+<div class="flex flex-col gap-4 rounded-xl border border-white/10 bg-white/5 p-6">
+<div class="flex items-center gap-4">
+<img class="h-12 w-12 rounded-full object-cover" data-alt="Portrait of Samantha Lee" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDbBGKRStwA6IDiCnH7HJX8CRGJbBKpaEokk1MtiAC9hkGazWJYQhFqD6eCVGXwJdb3wBP5mY57mpberxu4CrSdTq5iVEkF17VhWdOKPtGVPASHBGna2vD-i3gPpAzywlVf8jsGoHKseQxCWOi9amgOuwWVzMa_EtFD_UPSS8ffyhg-Qq8dXv_9yiI8g6qQhMLp0--VIfhITDWZkmDO6ywIzDrupp1IhZo-nFIJ0UwEKaajVJAjIhj1c60DmjS2F4ZL7t5_IzgJqLJm"/>
+<div>
+<h4 class="font-bold text-white">Samantha Lee</h4>
+<p class="text-sm text-white/70">Backend Engineer</p>
+</div>
+</div>
+<blockquote class="text-white/90">"I was skeptical at first, but the real-time feedback on my Python code has been incredibly valuable. It catches my bad habits and suggests more efficient patterns."</blockquote>
+</div>
+<div class="flex flex-col gap-4 rounded-xl border border-white/10 bg-white/5 p-6">
+<div class="flex items-center gap-4">
+<img class="h-12 w-12 rounded-full object-cover" data-alt="Portrait of Michael Chen" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDJOiJbBXzZ4-tuw1hzvtHvSEDFcyTUsUmWedaRYm56dnBGFlqidMj0RjK4PpNSh8iQc0PWSc4VcHQ4uuWLZ1nnAjqreorbb6ku-ANeEgbJwHX6DGByrA1T3mmFtKit7wHEYq8O5N0hoMY2fLZ2HP41oXk3gDWIcBbR5soPIQ6JNMoKn_YENlGgYS85wukmHwdYtU6L15Fatxj2wWAxxy__DW_t0EYvkb9VsirhmmzlvoTnJGTLGVjcTGk-2cHzs71IQqJapfRHJENi"/>
+<div>
+<h4 class="font-bold text-white">Michael Chen</h4>
+<p class="text-sm text-white/70">Full-Stack Developer</p>
+</div>
+</div>
+<blockquote class="text-white/90">"The best part is staying in the flow. I don't have to switch to a browser to look up docs. It's all right there in my editor. My productivity has skyrocketed."</blockquote>
+</div>
+</div>
+</div>
+</section>
+<!-- CTA Section -->
+<section class="w-full py-16">
+<div class="mx-auto flex max-w-4xl flex-col items-center gap-6 rounded-xl bg-primary/20 px-4 py-12 text-center dark:bg-primary/20">
+<h2 class="text-3xl font-bold tracking-tight text-white sm:text-4xl">Start Your Learning Journey Today</h2>
+<p class="max-w-xl text-lg text-white/80">Stop context-switching and start learning in the one place you feel most at home: your editor. Install VibeTeacher and level up your skills.</p>
+<button class="flex min-w-[84px] cursor-pointer items-center justify-center overflow-hidden rounded-lg h-12 px-6 bg-primary text-white text-base font-bold transition hover:bg-primary/90">
+<span class="truncate">Install for VS Code - It's Free</span>
+</button>
+</div>
+</section>
+</div>
+</main>
+<!-- Footer -->
+<footer class="flex justify-center border-t border-solid border-white/10 bg-background-dark py-8 px-4">
+<div class="flex w-full max-w-5xl flex-col items-center justify-between gap-6 sm:flex-row">
+<p class="text-sm text-white/60">© 2024 VibeTeacher. All rights reserved.</p>
+<div class="flex gap-6">
+<a class="text-sm text-white/60 transition hover:text-white" href="#">Documentation</a>
+<a class="text-sm text-white/60 transition hover:text-white" href="#">Privacy</a>
+<a class="text-sm text-white/60 transition hover:text-white" href="#">Terms</a>
+</div>
+</div>
+</footer>
+</div>
+</div>
+</body></html>

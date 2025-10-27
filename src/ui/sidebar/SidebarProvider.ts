@@ -15,7 +15,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     private studyWalkthroughDetector?: any; // Will be StudyWalkthroughDetector
     private studyWalkthroughManager?: any; // Will be StudyWalkthroughManager
     private isStudyWalkthroughEnabled: boolean = false;
-    private studyFragmentCount: number = 0;
+    private studyPortionCount: number = 0;
     private _isReviewModeEnabled: boolean = false;
     private walkthroughProgress?: { current: number; total: number; isFirst: boolean; isLast: boolean };
 
@@ -73,6 +73,9 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                     break;
                 case 'toggleReviewMode':
                     await this.handleToggleReviewMode();
+                    break;
+                case 'togglePortionMode':
+                    await this.handleTogglePortionMode(message.mode);
                     break;
             }
         });
@@ -170,8 +173,13 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             return;
         }
 
-        // Ejecutar comando para iniciar el walkthrough
-        await vscode.commands.executeCommand('vibeteacher.startWalkthrough');
+        try {
+            await this.studyWalkthroughManager.startWalkthrough(fragments);
+            console.log('[SidebarProvider] ✅ Walkthrough iniciado con fragmentos');
+        } catch (error) {
+            console.error('[SidebarProvider] Error starting walkthrough:', error);
+            vscode.window.showErrorMessage('Error iniciando el estudio');
+        }
     }
 
     /**
@@ -183,7 +191,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         // Escuchar cambios de estado de detección
         if (detector && detector.onDetectionStateChanged) {
             detector.onDetectionStateChanged((state: any) => {
-                this.studyFragmentCount = state.fragmentCount;
+                this.studyPortionCount = state.portionCount;
                 this.sendStateUpdate();
             });
         }
@@ -200,9 +208,9 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             manager.onWalkthroughStateChanged((state: any) => {
                 this.walkthroughProgress = {
                     current: state.currentIndex + 1,
-                    total: state.totalFragments,
+                    total: state.totalSteps,
                     isFirst: state.currentIndex === 0,
-                    isLast: state.currentIndex === state.totalFragments - 1
+                    isLast: state.currentIndex === state.totalSteps - 1
                 };
                 this.sendStateUpdate();
             });
@@ -211,13 +219,13 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
 
     private async handleNextFragment(): Promise<void> {
         if (this.studyWalkthroughManager) {
-            await vscode.commands.executeCommand('vibeteacher.nextFragment');
+            await vscode.commands.executeCommand('vibeteacher.nextStep');
         }
     }
 
     private async handlePreviousFragment(): Promise<void> {
         if (this.studyWalkthroughManager) {
-            await vscode.commands.executeCommand('vibeteacher.previousFragment');
+            await vscode.commands.executeCommand('vibeteacher.previousStep');
         }
     }
 
@@ -225,6 +233,12 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         if (this.studyWalkthroughManager) {
             await vscode.commands.executeCommand('vibeteacher.finishWalkthrough');
         }
+    }
+
+    private async handleTogglePortionMode(mode?: string): Promise<void> {
+        // This will toggle the portion mode menu visibility
+        // The actual mode selection is handled by the webview script
+        this.sendStateUpdate();
     }
 
     /**
@@ -249,17 +263,18 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                 } : null,
                 studyWalkthrough: {
                     isEnabled: this.isStudyWalkthroughEnabled,
-                    fragmentCount: this.studyFragmentCount,
+                    fragmentCount: this.studyPortionCount,
                     isWalkthroughActive: this.studyWalkthroughManager?.isWalkthroughActive?.() ?? false,
                     progress: this.walkthroughProgress,
-                    currentFile: this.studyWalkthroughManager?.getCurrentFragment?.()?.filePath
+                    currentFile: this.studyWalkthroughManager?.getCurrentStep?.()?.parentFragment?.filePath
                 },
                 reviewMode: {
                     isEnabled: this._isReviewModeEnabled
                 },
                 config: {
                     difficulty: config.get('difficulty', 'medium'),
-                    frequency: config.get('quizFrequency', 'medium')
+                    frequency: config.get('quizFrequency', 'medium'),
+                    studyPortionMode: config.get('studyPortionMode', 'all')
                 }
             });
         }
@@ -732,6 +747,71 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         .review-toggle.active .review-slider {
             transform: translateX(24px);
         }
+
+        .settings-button {
+            background: var(--vscode-button-secondaryBackground);
+            border: 1px solid var(--vscode-panel-border);
+            border-radius: 6px;
+            padding: 6px 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 16px;
+            color: var(--vscode-foreground);
+        }
+
+        .settings-button:hover {
+            background: var(--vscode-button-secondaryHoverBackground);
+            border-color: var(--vscode-panel-border);
+        }
+
+        .settings-button:active {
+            transform: translateY(-1px);
+        }
+
+        .portion-mode-menu {
+            margin-top: 16px;
+            padding: 12px;
+            background: var(--vscode-editor-background);
+            border-radius: 8px;
+            border: 1px solid var(--vscode-panel-border);
+        }
+
+        .portion-mode-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: var(--vscode-foreground);
+        }
+
+        .portion-mode-option {
+            display: block;
+            width: 100%;
+            padding: 8px 12px;
+            background: var(--vscode-button-secondaryBackground);
+            border: 1px solid var(--vscode-panel-border);
+            border-radius: 4px;
+            font-size: 13px;
+            color: var(--vscode-foreground);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: left;
+        }
+
+        .portion-mode-option:hover {
+            background: var(--vscode-button-secondaryHoverBackground);
+            border-color: var(--vscode-panel-border);
+        }
+
+        .portion-mode-option:active {
+            background: var(--vscode-button-secondaryActiveBackground);
+            border-color: var(--vscode-panel-border);
+        }
+
+        .portion-mode-option.active {
+            background: linear-gradient(135deg, #9333ea 0%, #c084fc 100%);
+            color: white;
+            font-weight: 600;
+        }
     </style>
 </head>
 <body>
@@ -742,6 +822,22 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             </div>
             <div class="title">VibeTeacher</div>
         </div>
+        <button class="settings-button" id="settingsButton" title="Configurar modo de porciones">
+            ⚙️
+        </button>
+    </div>
+
+    <div class="portion-mode-menu" id="portionModeMenu" style="display: none;">
+        <div class="portion-mode-title">Modo de Porciones</div>
+        <button class="portion-mode-option" data-mode="all">
+            ✓ Todas las porciones
+        </button>
+        <button class="portion-mode-option" data-mode="half">
+            Mitad de porciones
+        </button>
+        <button class="portion-mode-option" data-mode="single">
+            Una porción
+        </button>
     </div>
 
     <div class="toggle-container">
@@ -787,11 +883,11 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                 Archivo actual
             </div>
             <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-                <button class="walkthrough-button" id="previousFragmentButton" style="flex: 1;">
-                    ← Anterior
+                <button class="walkthrough-button" id="previousStepButton" style="flex: 1;">
+                    ⬅️ Anterior
                 </button>
-                <button class="walkthrough-button" id="nextFragmentButton" style="flex: 1;">
-                    Siguiente →
+                <button class="walkthrough-button" id="nextStepButton" style="flex: 1;">
+                    ➡️ Siguiente
                 </button>
             </div>
             <button class="walkthrough-button" id="finishWalkthroughButton" style="background: linear-gradient(135deg, #ef4444 0%, #f87171 100%);">
@@ -868,13 +964,17 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         const walkthroughActiveUI = document.getElementById('walkthroughActiveUI');
         const walkthroughProgress = document.getElementById('walkthroughProgress');
         const walkthroughFileInfo = document.getElementById('walkthroughFileInfo');
-        const previousFragmentButton = document.getElementById('previousFragmentButton');
-        const nextFragmentButton = document.getElementById('nextFragmentButton');
+        const previousStepButton = document.getElementById('previousStepButton');
+        const nextStepButton = document.getElementById('nextStepButton');
         const finishWalkthroughButton = document.getElementById('finishWalkthroughButton');
 
         // Review Mode elements
         const reviewContainer = document.getElementById('reviewContainer');
         const reviewToggle = document.getElementById('reviewToggle');
+
+        // Portion Mode elements
+        const portionModeMenu = document.getElementById('portionModeMenu');
+        const settingsButton = document.getElementById('settingsButton');
 
         // Request initial state
         vscode.postMessage({ type: 'getState' });
@@ -918,13 +1018,13 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             vscode.postMessage({ type: 'startWalkthrough' });
         });
 
-        // Handle Previous Fragment button
-        previousFragmentButton.addEventListener('click', () => {
+        // Handle Previous Step button
+        previousStepButton.addEventListener('click', () => {
             vscode.postMessage({ type: 'previousFragment' });
         });
 
-        // Handle Next Fragment button
-        nextFragmentButton.addEventListener('click', () => {
+        // Handle Next Step button
+        nextStepButton.addEventListener('click', () => {
             vscode.postMessage({ type: 'nextFragment' });
         });
 
@@ -936,6 +1036,33 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         // Handle Review Mode toggle
         reviewToggle.addEventListener('click', () => {
             vscode.postMessage({ type: 'toggleReviewMode' });
+        });
+
+        // Handle Settings button click
+        settingsButton.addEventListener('click', () => {
+            const isVisible = portionModeMenu.style.display !== 'none';
+            portionModeMenu.style.display = isVisible ? 'none' : 'block';
+        });
+
+        // Handle Portion Mode option clicks
+        const portionModeOptions = document.querySelectorAll('.portion-mode-option');
+        portionModeOptions.forEach(option => {
+            option.addEventListener('click', async () => {
+                const mode = option.getAttribute('data-mode');
+                
+                // Update UI to show selected mode
+                portionModeOptions.forEach(opt => opt.classList.remove('active'));
+                option.classList.add('active');
+                
+                // Update VSCode settings
+                const config = vscode.workspace.getConfiguration('vibeteacher');
+                await config.update('studyPortionMode', mode, vscode.ConfigurationTarget.Global);
+                
+                vscode.postMessage({ 
+                    type: 'updateConfig', 
+                    config: { studyPortionMode: mode } 
+                });
+            });
         });
 
         // Handle messages from extension
@@ -961,6 +1088,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                 toggleDescription.textContent = 'VibeTeacher está monitoreando tu código y creará pausas educativas cuando detecte código generado por IA.';
                 walkthroughContainer.style.display = 'flex';
                 reviewContainer.style.display = 'flex'; // Show review mode when active
+                portionModeMenu.style.display = 'block'; // Show portion mode menu when active
             } else {
                 toggleSwitch.classList.remove('active');
                 logo.classList.remove('active');
@@ -971,6 +1099,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                 toggleDescription.textContent = 'La extensión está inactiva. Actívala para comenzar a aprender.';
                 walkthroughContainer.style.display = 'none';
                 reviewContainer.style.display = 'none'; // Hide review mode when inactive
+                portionModeMenu.style.display = 'none'; // Hide portion mode menu when inactive
             }
 
             // Update Study Walkthrough state
@@ -999,8 +1128,8 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                     walkthroughFileInfo.textContent = "📄 " + fileName;
 
                     // Enable/disable navigation buttons
-                    previousFragmentButton.disabled = progress.isFirst;
-                    nextFragmentButton.disabled = progress.isLast;
+                    previousStepButton.disabled = progress.isFirst;
+                    nextStepButton.disabled = progress.isLast;
                 } else {
                     walkthroughDetectingUI.style.display = 'flex';
                     walkthroughDetectingUI.style.flexDirection = 'column';
@@ -1008,8 +1137,8 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
 
                     const count = studyWalkthrough.fragmentCount;
                     walkthroughCounter.textContent = count === 1 
-                        ? '1 fragmento detectado' 
-                        : count + ' fragmentos detectados';
+                        ? '1 paso (porción) por estudiar' 
+                        : count + ' pasos (porciones) por estudiar';
                     
                     startWalkthroughButton.disabled = count === 0;
                 }
@@ -1038,6 +1167,17 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             if (config) {
                 difficultySelect.value = config.difficulty;
                 frequencySelect.value = config.frequency;
+                
+                // Update portion mode indicator
+                const currentMode = config.studyPortionMode || 'all';
+                portionModeOptions.forEach(option => {
+                    const optionMode = option.getAttribute('data-mode');
+                    if (optionMode === currentMode) {
+                        option.classList.add('active');
+                    } else {
+                        option.classList.remove('active');
+                    }
+                });
             }
         }
 
