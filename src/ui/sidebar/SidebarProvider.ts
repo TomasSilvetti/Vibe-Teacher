@@ -18,6 +18,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     private studyPortionCount: number = 0;
     private _isReviewModeEnabled: boolean = false;
     private walkthroughProgress?: { current: number; total: number; isFirst: boolean; isLast: boolean };
+    private _cachedPortionMode: string = 'all';
 
     constructor(
         private readonly context: vscode.ExtensionContext,
@@ -40,6 +41,10 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         };
 
         webviewView.webview.html = this.getHtmlContent(webviewView.webview);
+
+        // Inicializar caché de configuración de modo de porciones
+        const config = vscode.workspace.getConfiguration('vibeteacher');
+        this._cachedPortionMode = config.get('studyPortionMode', 'all');
 
         // Handle messages from the webview
         webviewView.webview.onDidReceiveMessage(async (message) => {
@@ -87,6 +92,20 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         StateManager.getInstance().onStateChange(() => {
             this.sendStateUpdate();
         });
+
+        // Escuchar cambios de configuración externos
+        this.context.subscriptions.push(
+            vscode.workspace.onDidChangeConfiguration((e) => {
+                if (e.affectsConfiguration('vibeteacher.studyPortionMode')) {
+                    // Solo actualizar si no hay walkthrough activo
+                    if (!this.studyWalkthroughManager?.isWalkthroughActive?.()) {
+                        const config = vscode.workspace.getConfiguration('vibeteacher');
+                        this._cachedPortionMode = config.get('studyPortionMode', 'all');
+                        this.sendStateUpdate();
+                    }
+                }
+            })
+        );
     }
 
     private async handleToggleActivation(): Promise<void> {
@@ -236,9 +255,21 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     }
 
     private async handleTogglePortionMode(mode?: string): Promise<void> {
-        // This will toggle the portion mode menu visibility
-        // The actual mode selection is handled by the webview script
-        this.sendStateUpdate();
+        if (!mode) {
+            return;
+        }
+        
+        // Actualizar caché local PRIMERO
+        this._cachedPortionMode = mode;
+        
+        // Luego actualizar VSCode settings para persistencia
+        const config = vscode.workspace.getConfiguration('vibeteacher');
+        await config.update('studyPortionMode', mode, vscode.ConfigurationTarget.Global);
+        
+        // Enviar actualización de estado
+        await this.sendStateUpdate();
+        
+        console.log(`[SidebarProvider] Portion mode changed to: ${mode}`);
     }
 
     /**
@@ -252,6 +283,11 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         if (this._view) {
             const stateManager = StateManager.getInstance();
             const config = vscode.workspace.getConfiguration('vibeteacher');
+            
+            // Sincronizar caché con settings solo si no hay walkthrough activo
+            if (!this.studyWalkthroughManager?.isWalkthroughActive?.()) {
+                this._cachedPortionMode = config.get('studyPortionMode', 'all');
+            }
             
             this._view.webview.postMessage({
                 type: 'stateUpdate',
@@ -274,7 +310,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                 config: {
                     difficulty: config.get('difficulty', 'medium'),
                     frequency: config.get('quizFrequency', 'medium'),
-                    studyPortionMode: config.get('studyPortionMode', 'all')
+                    studyPortionMode: this._cachedPortionMode
                 }
             });
         }
@@ -1054,13 +1090,10 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
                 portionModeOptions.forEach(opt => opt.classList.remove('active'));
                 option.classList.add('active');
                 
-                // Update VSCode settings
-                const config = vscode.workspace.getConfiguration('vibeteacher');
-                await config.update('studyPortionMode', mode, vscode.ConfigurationTarget.Global);
-                
+                // Send message to backend to handle the configuration update
                 vscode.postMessage({ 
-                    type: 'updateConfig', 
-                    config: { studyPortionMode: mode } 
+                    type: 'togglePortionMode', 
+                    mode: mode 
                 });
             });
         });
