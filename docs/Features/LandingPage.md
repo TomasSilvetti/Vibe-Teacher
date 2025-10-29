@@ -22,7 +22,7 @@ Formulario para completar:
 ### Pagina de Billing 
 Contexto: En esta pagina el usuario puede cancelar la suscripcion y ver sus facturas
 
-## Paginas adicionales (post MVP)
+## Paginas adicionales (post MVP) No incluir en ningun plan por ahora
 
 ### Pagina de estadisticas
 
